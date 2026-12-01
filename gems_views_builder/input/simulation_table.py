@@ -37,13 +37,13 @@ SIMULATION_TABLE_COLUMNS: frozenset[str] = frozenset(
 # Chunk files drop component and output, and chunk_id is the file name, not a column.
 FILTERED_SIMULATION_TABLE_SCHEMA = pl.Schema(
     {
-        "block": pl.Utf8,
-        "absolute_time_index": pl.Int64,
-        "block_time_index": pl.Int64,
-        "scenario_index": pl.Int64,
-        "value": pl.Float64,
-        "basis_status": pl.Utf8,
-        "pair_id": pl.Int64,
+        "block": pl.Utf8(),
+        "absolute_time_index": pl.Int64(),
+        "block_time_index": pl.Int64(),
+        "scenario_index": pl.Int64(),
+        "value": pl.Float64(),
+        "basis_status": pl.Utf8(),
+        "pair_id": pl.Int64(),
         "granular_date": pl.Datetime(),
     }
 )
