@@ -34,13 +34,6 @@ SIMULATION_TABLE_COLUMNS: frozenset[str] = frozenset(
     }
 )
 
-# Filtered simulation table has all SIMULATION_TABLE columns plus calendar/pair columns
-FILTERED_SIMULATION_TABLE_COLUMNS: frozenset[str] = SIMULATION_TABLE_COLUMNS | {
-    "granular_date",
-    "pair_id",
-    "chunk_id",
-}
-
 
 @dataclass
 class SimulationTable:
