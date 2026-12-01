@@ -119,7 +119,7 @@ def build_input() -> RawInputData:
     return build_raw_input_data(
         system,
         TAXONOMY_CATEGORY_BY_MODEL,
-        view_config,
+        [view_config],
         [make_simulation_table(SIMULATION_ROWS)],
         make_calendar(SIMULATION_ROWS),
         catalogs=catalogs,
