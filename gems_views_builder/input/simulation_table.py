@@ -34,12 +34,19 @@ SIMULATION_TABLE_COLUMNS: frozenset[str] = frozenset(
     }
 )
 
-# Filtered simulation table has all SIMULATION_TABLE columns plus calendar/pair columns
-FILTERED_SIMULATION_TABLE_COLUMNS: frozenset[str] = SIMULATION_TABLE_COLUMNS | {
-    "granular_date",
-    "pair_id",
-    "chunk_id",
-}
+# Chunk files drop component and output, and chunk_id is the file name, not a column.
+FILTERED_SIMULATION_TABLE_SCHEMA = pl.Schema(
+    {
+        "block": pl.Utf8(),
+        "absolute_time_index": pl.Int64(),
+        "block_time_index": pl.Int64(),
+        "scenario_index": pl.Int64(),
+        "value": pl.Float64(),
+        "basis_status": pl.Utf8(),
+        "pair_id": pl.Int64(),
+        "granular_date": pl.Datetime(),
+    }
+)
 
 
 @dataclass
@@ -99,11 +106,20 @@ def join(
     metric_structure_table: MetricStructureTable,
     filtered_simulation_table_chunks: dict[int, PersistentSimulationTable],
 ) -> MetricView:
+    chunk_ids = metric_structure_table.get_unique_chunk_ids()
     simulation_table_chunks = [
         filtered_simulation_table_chunks[chunk_id].dataframe
-        for chunk_id in metric_structure_table.get_unique_chunk_ids()
+        for chunk_id in chunk_ids
+        if chunk_id in filtered_simulation_table_chunks
     ]
-    simulation_table = pl.concat(simulation_table_chunks)
+    if simulation_table_chunks:
+        simulation_table = pl.concat(simulation_table_chunks)
+    else:
+        logging.warning(
+            f"No filtered simulation table chunks found for chunk ids {chunk_ids} "
+            "metric values will be null after the join"
+        )
+        simulation_table = pl.LazyFrame(schema=FILTERED_SIMULATION_TABLE_SCHEMA)
     return MetricView(lazyframe=simulation_table.join(metric_structure_table.dataframe, on="pair_id", how="right"))
 
 
