@@ -169,7 +169,7 @@ def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tm
 
 def test_parallel_view_building_is_faster_than_sequential_view_building(tmp_path: Path) -> None:
     # Arrange
-    input_data = build_input(num_view_configs=2)
+    input_data = build_input(view_config_count=2)
     components_by_taxon = build_components_by_taxon(input_data)
     supply_components_with_locations(components_by_taxon, input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
