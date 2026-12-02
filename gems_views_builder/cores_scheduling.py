@@ -42,8 +42,10 @@ def check_cores_availability(view_config_number: int, logical: bool) -> bool:
 
 def compute_cores_per_task(view_config_number: int, logical: bool) -> tuple[int, int]:
     cores = (cpu_count(logical=logical) or 1) - 1
-    num_workers_view_config = cores - view_config_number
-    return num_workers_view_config, cores - num_workers_view_config
+    if cores >= view_config_number:
+        return view_config_number, cores - view_config_number if cores - view_config_number > 0 else 1
+    else:
+        return 1, 1
 
 
 def check_view_config_fit_in_cores(num_view_configs: int, num_cores: int) -> bool:
