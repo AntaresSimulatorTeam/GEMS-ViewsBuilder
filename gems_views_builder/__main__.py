@@ -5,10 +5,9 @@ import logging
 import tempfile
 from pathlib import Path
 
-from psutil import cpu_count
-
 from gems_views_builder.cli import build_parser, check_options
 from gems_views_builder.common import configure_logging
+from gems_views_builder.cores_scheduling import schedule_cores
 from gems_views_builder.input.component import (
     Component,
     create_components,
@@ -33,8 +32,6 @@ from gems_views_builder.parallel_views_builder_executor import ParallelViewsBuil
 from gems_views_builder.validation.input_paths_validator import InputPathsValidator
 from gems_views_builder.validation.input_validation import validate_input_data
 from gems_views_builder.view import ViewBuilder, ViewSinker, ViewSinkerFactory, accumulate_on_disk
-
-PHYSICAL_CORES = cpu_count(logical=False) or 1
 
 
 def load_and_validate_input_data(input_paths: InputPaths) -> RawInputData:
@@ -86,7 +83,7 @@ def run_view_building_process(input_paths: InputPaths, view_sinker: ViewSinker) 
         simulation_table_chunks, raw_input_data.view_configs, ms_tables_by_view_config
     )
 
-    num_workers = len(view_building_inputs) if PHYSICAL_CORES >= len(view_building_inputs) else 1
+    num_workers, _ = schedule_cores(len(view_building_inputs))
     ParallelViewsBuilderExecutor(view_building_inputs, view_sinker).execute(num_workers)
 
 

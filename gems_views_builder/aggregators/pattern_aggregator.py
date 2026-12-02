@@ -4,16 +4,16 @@
 from gems_views_builder.aggregators.columns_additioner import ColumnsAdditioner
 from gems_views_builder.aggregators.location_filtering import LocationFiltering
 from gems_views_builder.aggregators.scenario_aggregator import ScenarioAggregator
-from gems_views_builder.aggregators.time_aggregator import TimeAggregator
+from gems_views_builder.aggregators.time_aggregator import TimeAggregator, ViewsStorage
 from gems_views_builder.input.catalog import Metric
 from gems_views_builder.input.view_config import AggregationPattern, ViewConfig
 from gems_views_builder.metric_view import MetricView
 
 
 class PatternAggregator:
-    def __init__(self, pattern: AggregationPattern) -> None:
+    def __init__(self, pattern: AggregationPattern, views_storage: ViewsStorage) -> None:
         self.pattern = pattern
-        self.time_aggregator = TimeAggregator(pattern.time_granularity)
+        self.time_aggregator = TimeAggregator(pattern.time_granularity, views_storage)
         self.scenario_aggregator = ScenarioAggregator(pattern.scenario)
         self.columns_additioner = ColumnsAdditioner(pattern.scenario)
         self.location_filtering = LocationFiltering(pattern)
@@ -31,8 +31,9 @@ class PatternAggregator:
 class AggregationPatternList:
     def __init__(self, view_config: ViewConfig) -> None:
         self.aggregation_patterns: list[PatternAggregator] = []
+        views_storage: ViewsStorage = {}
         for pattern in view_config.aggregation_patterns:
-            self.aggregation_patterns.append(PatternAggregator(pattern))
+            self.aggregation_patterns.append(PatternAggregator(pattern, views_storage))
 
     def run(self, metric_view: MetricView, metric: Metric) -> list[MetricView]:
         views: list[MetricView] = []
