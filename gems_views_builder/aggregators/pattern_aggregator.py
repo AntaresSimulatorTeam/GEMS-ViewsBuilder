@@ -1,12 +1,14 @@
 # Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
+from collections import defaultdict
+
 from gems_views_builder.aggregators.columns_additioner import ColumnsAdditioner
 from gems_views_builder.aggregators.location_filtering import LocationFiltering
 from gems_views_builder.aggregators.scenario_aggregator import ScenarioAggregator
 from gems_views_builder.aggregators.time_aggregator import TimeAggregator, ViewsStorage
 from gems_views_builder.input.catalog import Metric
-from gems_views_builder.input.view_config import AggregationPattern, ViewConfig
+from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
 from gems_views_builder.metric_view import MetricView
 
 
@@ -31,7 +33,7 @@ class PatternAggregator:
 class AggregationPatternList:
     def __init__(self, view_config: ViewConfig) -> None:
         self.aggregation_patterns: list[PatternAggregator] = []
-        views_storage: ViewsStorage = {}
+        views_storage: dict[str, dict[TimeGranularity, MetricView]] = defaultdict(dict)
         for pattern in view_config.aggregation_patterns:
             self.aggregation_patterns.append(PatternAggregator(pattern, views_storage))
 

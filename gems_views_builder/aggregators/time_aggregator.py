@@ -25,13 +25,15 @@ ViewsStorage = dict[str, dict[TimeGranularity, MetricView]]
 class TimeAggregator(CreatePersistingView):
     _subdirectory = "time_aggregation"
 
-    def __init__(self, time_granularity: TimeGranularity, views_storage: ViewsStorage | None = None) -> None:
+    def __init__(
+        self, time_granularity: TimeGranularity, views_storage: dict[str, dict[TimeGranularity, MetricView]]
+    ) -> None:
         self._time_granularity = time_granularity
-        self._views_storage = {} if views_storage is None else views_storage
+        self._views_storage = views_storage
         super().__init__()
 
     def run(self, metric_view: MetricView, metric: Metric) -> MetricView:
-        cached = self._views_storage.setdefault(metric.id, {})
+        cached = self._views_storage[metric.id]
         if self._time_granularity not in cached:
             cached[self._time_granularity] = super().run(metric_view, metric)
         view = cached[self._time_granularity]
