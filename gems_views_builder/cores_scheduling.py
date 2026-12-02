@@ -29,9 +29,8 @@ def check_cores_availability(view_config_number: int, logical: bool) -> bool:
 
     if not check_view_config_fit_in_cores(view_config_number, cores):
         return False
-    num_workers_view_config = cores - view_config_number
 
-    cores = cores - num_workers_view_config
+    cores -= view_config_number
 
     if not check_lower_bound(cores, logical):
         return False
