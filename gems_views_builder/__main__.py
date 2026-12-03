@@ -29,6 +29,7 @@ from gems_views_builder.metric_structure_table import MetricStructureTable, get_
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
 from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
 from gems_views_builder.parallel_views_builder_executor import ParallelViewsBuilderExecutor
+from gems_views_builder.pattern_aggregator_parallel_executor import PatternAggregatorParallelExecutor
 from gems_views_builder.validation.input_paths_validator import InputPathsValidator
 from gems_views_builder.validation.input_validation import validate_input_data
 from gems_views_builder.view import ViewBuilder, ViewSinker, ViewSinkerFactory, accumulate_on_disk
@@ -83,7 +84,8 @@ def run_view_building_process(input_paths: InputPaths, view_sinker: ViewSinker) 
         simulation_table_chunks, raw_input_data.view_configs, ms_tables_by_view_config
     )
 
-    num_workers, _ = schedule_cores(len(view_building_inputs))
+    num_workers, num_workers_pattern_aggregator = schedule_cores(len(view_building_inputs))
+    PatternAggregatorParallelExecutor(num_workers_pattern_aggregator)
     ParallelViewsBuilderExecutor(view_building_inputs, view_sinker).execute(num_workers)
 
 

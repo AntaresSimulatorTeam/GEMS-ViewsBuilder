@@ -19,14 +19,14 @@ TRUNCATE_WINDOWS: dict[TimeGranularity, str] = {
     TimeGranularity.YEAR: "1y",
 }
 
-ViewsStorage = dict[str, dict[TimeGranularity, MetricView]]
-
 
 class TimeAggregator(CreatePersistingView):
     _subdirectory = "time_aggregation"
 
     def __init__(
-        self, time_granularity: TimeGranularity, views_storage: dict[str, dict[TimeGranularity, MetricView]]
+        self,
+        time_granularity: TimeGranularity,
+        views_storage: dict[str, dict[TimeGranularity, MetricView]],
     ) -> None:
         self._time_granularity = time_granularity
         self._views_storage = views_storage
@@ -37,9 +37,12 @@ class TimeAggregator(CreatePersistingView):
         if self._time_granularity not in cached:
             cached[self._time_granularity] = super().run(metric_view, metric)
         view = cached[self._time_granularity]
-        # The pattern id is set by the caller and must follow this view into the next transformation.
-        view.aggregation_pattern_id = metric_view.aggregation_pattern_id
-        return view
+        # Share the stored frame. The pattern id lives on this copy, not on the cached view.
+        return MetricView(
+            lazyframe=view.lazy_data_frame(),
+            view_config_id=view.view_config_id,
+            aggregation_pattern_id=metric_view.aggregation_pattern_id,
+        )
 
     def _output_time_granularity(self, metric_view: MetricView) -> TimeGranularity:
         return self._time_granularity
