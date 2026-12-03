@@ -5,6 +5,13 @@ import logging
 
 from psutil import cpu_count
 
+"""
+Purpose of this algorithm is avoidance of extra context switching and extra overhead of thread management
+For now we can assume that GVB run will happen on a single machine isolated from other processes
+"""
+LOGICAL_CORES = (cpu_count(logical=True) or 1) - 1  # -1 because of the main thread
+PHYSICAL_CORES = (cpu_count(logical=False) or 1) - 1  # or 1 because cpu_count could return None
+
 
 def schedule_cores(view_config_number: int) -> tuple[int, int]:
     if check_cores_availability(view_config_number, False):
@@ -12,16 +19,15 @@ def schedule_cores(view_config_number: int) -> tuple[int, int]:
     elif check_cores_availability(view_config_number, True):
         return compute_cores_per_task(view_config_number, True)
     else:
-        logging.warning("Expect slower performance due to low number of cores")
-        return 1, 1  # sequential run
+        logging.info("Expect slower performance due to low number of cores")
+        if view_config_number >= LOGICAL_CORES:
+            return min(view_config_number, LOGICAL_CORES), 1
+        else:
+            return view_config_number, LOGICAL_CORES - view_config_number
 
 
 def check_cores_availability(view_config_number: int, logical: bool) -> bool:
-    """
-    cpu_count(logical=logical)-1 because of the main thread, in order for maximum optimization we want to optimize os interupts
-    logical: True -> use logical cores in computation
-    """
-    cores = (cpu_count(logical=logical) or 1) - 1
+    cores = LOGICAL_CORES if logical else PHYSICAL_CORES
 
     if not check_view_config_fit_in_cores(view_config_number, cores):
         return False
@@ -36,7 +42,7 @@ def check_cores_availability(view_config_number: int, logical: bool) -> bool:
 
 
 def compute_cores_per_task(view_config_number: int, logical: bool) -> tuple[int, int]:
-    cores = (cpu_count(logical=logical) or 1) - 1
+    cores = LOGICAL_CORES if logical else PHYSICAL_CORES
     return view_config_number, cores - view_config_number
 
 
