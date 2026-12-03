@@ -51,9 +51,7 @@ def check_view_config_fit_in_cores(num_view_configs: int, num_cores: int) -> boo
 
 def check_lower_bound(num_cores: int, logical: bool) -> bool:
     if num_cores <= 0:
-        logging.info(
-            f"No {'logical' if logical else 'physical'}  cores available for pattern aggregator, we will use {'logical' if logical else 'physical'} cores instead"
-        )
+        logging.info(f"No {'logical' if logical else 'physical'}  cores available for pattern aggregator")
         return False
     return True
 
