@@ -32,6 +32,7 @@ from gems_views_builder.metric_structure_table import get_pair_lookup_rows
 from gems_views_builder.metric_view import MetricView
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
 from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
+from gems_views_builder.pattern_aggregator_parallel_executor import PatternAggregatorParallelExecutor
 from gems_views_builder.view import ViewBuilder
 from tests.e2e.utils import (
     build_raw_input_data,
@@ -119,7 +120,7 @@ def build_input() -> RawInputData:
     return build_raw_input_data(
         system,
         TAXONOMY_CATEGORY_BY_MODEL,
-        view_config,
+        [view_config],
         [make_simulation_table(SIMULATION_ROWS)],
         make_calendar(SIMULATION_ROWS),
         catalogs=catalogs,
@@ -185,6 +186,7 @@ def test_extra_locations_values_in_final_metric_views() -> None:
     pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
     filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)
     chunks = create_simulation_table_chunks(filtered_simulation_table, Path(mkdtemp()))
+    PatternAggregatorParallelExecutor(1)
 
     # Act
     views = []
