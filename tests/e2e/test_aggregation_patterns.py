@@ -5,7 +5,7 @@
 E2E test for scenario aggregation through the view-building process.
 
 Each aggregation pattern produces its own result file, named
-{view_config_id}--{aggregation_pattern_id}--{timestamp}.parquet.
+{view_config_id}--{aggregation_pattern_id}.parquet.
 """
 
 from datetime import datetime
@@ -119,11 +119,6 @@ def fetch_result_files(results_dir: Path) -> list[Path]:
     return list(results_dir.glob("*.parquet"))
 
 
-def result_name(path: Path) -> str:
-    # Timestamp is appended as a final --{timestamp} segment.
-    return path.stem.rsplit("--", 1)[0]
-
-
 def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tmp_path: Path) -> None:
     # Arrange
     input_data = build_input()
@@ -141,7 +136,8 @@ def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tm
         del metric_views
 
     # Assert
-    result = {result_name(path): pl.read_parquet(path) for path in fetch_result_files(results_dir)}
+    result = {path.stem: pl.read_parquet(path) for path in fetch_result_files(results_dir)}
+
     assert len(result) == 3
     assert set(result) == {
         "view_001--hourly_pattern_001",
