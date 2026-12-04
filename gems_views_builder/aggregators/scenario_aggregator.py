@@ -38,7 +38,7 @@ class ScenarioAggregation(ScenarioOperator):
         index_columns = ["metric_id", "metric_location", "breakdown_properties", "view_date"]
         lazyframe = (
             metric_view.lazy_data_frame()
-            .group_by(index_columns)
+            .group_by(index_columns, maintain_order=True)  # keep the row order sorted by TermsAggregator
             .agg(AGGREGATION_OPERATORS)
             .unpivot(
                 on=[op.value for op in Operator],

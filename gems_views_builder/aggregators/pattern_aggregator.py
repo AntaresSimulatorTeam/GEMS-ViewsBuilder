@@ -81,7 +81,7 @@ class AggregationPatternList:
 def group_patterns_by_time_granularity(
     aggregation_patterns: list[PatternAggregator],
 ) -> dict[TimeGranularity, deque[PatternAggregator]]:
-    patterns_by_time_granularity = defaultdict(deque)
+    patterns_by_time_granularity: dict[TimeGranularity, deque[PatternAggregator]] = defaultdict(deque)
     for pattern in aggregation_patterns:
         patterns_by_time_granularity[pattern.pattern.time_granularity].append(pattern)
     return patterns_by_time_granularity
