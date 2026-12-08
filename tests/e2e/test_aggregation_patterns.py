@@ -28,8 +28,10 @@ from gems_views_builder.input.view_config import AggregationPattern, TimeGranula
 from gems_views_builder.metric_structure_table import get_pair_lookup_rows
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
 from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
-from gems_views_builder.parallel_views_builder_executor import ParallelViewsBuilderExecutor
-from gems_views_builder.pattern_aggregator_parallel_executor import PatternAggregatorParallelExecutor
+from gems_views_builder.parallelization.parallel_pattern_aggregator_executor import (
+    PatternsAggregatorParallelExecutor,
+)
+from gems_views_builder.parallelization.parallel_views_builder_executor import ParallelViewsBuilderExecutor
 from gems_views_builder.view import ParquetViewSinker, ViewBuilder, accumulate_on_disk
 from tests.e2e.utils import (
     build_raw_input_data,
@@ -145,7 +147,7 @@ def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tm
     pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
     filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)
     chunks = create_simulation_table_chunks(filtered_simulation_table, Path(mkdtemp()))
-    PatternAggregatorParallelExecutor(1)
+    PatternsAggregatorParallelExecutor(1)
 
     # Act
     for view_config in input_data.view_configs:
@@ -179,7 +181,7 @@ def test_parallel_view_building_is_faster_than_sequential_view_building(tmp_path
     filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)
     chunks = create_simulation_table_chunks(filtered_simulation_table, Path(mkdtemp()))
     view_building_inputs = create_view_building_inputs(chunks, input_data.view_configs, metric_structure_tables)
-    PatternAggregatorParallelExecutor(1)
+    PatternsAggregatorParallelExecutor(1)
 
     # Act
     time_by_num_workers = {1: 0.0, 2: 0.0}
