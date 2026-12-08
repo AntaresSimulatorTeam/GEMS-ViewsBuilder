@@ -66,7 +66,7 @@ class TimeAggregator(CreatePersistingView):
                     "scenario_id",
                     "view_date",
                 ],
-                maintain_order=True,  # keep the row order sorted by TermsAggregator
+                maintain_order=True,
             )
             .agg(aggreg_op)
             .select(

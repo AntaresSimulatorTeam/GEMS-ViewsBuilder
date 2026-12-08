@@ -49,8 +49,6 @@ class TermsAggregator(CreatePersistingView):
                     "granular_date",
                 ]
             )
-            # Sort once per metric so that rows with similar values sit together: the downstream
-            # group_bys keep this order (maintain_order=True), which makes the views ~3x smaller.
             .sort(
                 [
                     "metric_id",
