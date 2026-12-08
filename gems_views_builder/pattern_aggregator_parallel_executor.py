@@ -7,11 +7,14 @@ from typing import ClassVar
 
 
 class PatternAggregatorParallelExecutor:
+    """
+    Singleton representation of ThreadPoolExecutor for PatternAggregator.
+    """
+
     instance: ClassVar["PatternAggregatorParallelExecutor | None"] = None
     executor: ThreadPoolExecutor
 
     def __new__(cls, num_workers: int) -> "PatternAggregatorParallelExecutor":
-        # Singleton
         instance = cls.instance
         if instance is None:
             instance = super().__new__(cls)

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 from collections import defaultdict, deque
-from concurrent.futures import FIRST_COMPLETED, Future, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 
 from gems_views_builder.aggregators.columns_additioner import ColumnsAdditioner
 from gems_views_builder.aggregators.location_filtering import LocationFiltering
@@ -49,36 +49,49 @@ class AggregationPatternList:
 
     def run(self, metric_view: MetricView, metric: Metric) -> list[MetricView]:
         # Singleton instance, needs to be instantiated in main before using it.
-        executor = PatternAggregatorParallelExecutor.instance 
+        executor = PatternAggregatorParallelExecutor.instance
         if executor is None:
             raise RuntimeError("Pattern aggregator pool is not started")
-        pattern_executor = executor.get_executor()
+        patterns_executor = executor.get_executor()
 
         patterns_by_time_granularity = group_patterns_by_time_granularity(self.aggregation_patterns)
 
-        submitted_patterns: dict[Future[MetricView], TimeGranularity] = {}
+        pending_patterns: dict[Future[MetricView], TimeGranularity] = submit_pattern_for_each_time_granularity(
+            patterns_executor, patterns_by_time_granularity, metric_view, metric
+        )
 
-        # Submit each time granularity with its first pattern.
-        for time_granularity, patterns in patterns_by_time_granularity.items():
-            pending_pattern = pattern_executor.submit(patterns.popleft().run, metric_view, metric)
-            submitted_patterns[pending_pattern] = time_granularity
-
-        pending_patterns = set(submitted_patterns.keys())
+        pending = set(pending_patterns.keys())
         views: list[MetricView] = []
-        while pending_patterns:
-            done_patterns, pending_patterns = wait(pending_patterns, return_when=FIRST_COMPLETED)
-            for pattern in done_patterns:
-                time_granularity = submitted_patterns.pop(pattern)
+        while pending:
+            finished_patterns, pending = wait(pending_patterns, return_when=FIRST_COMPLETED)
+            for pattern in finished_patterns:
+                time_granularity = pending_patterns.pop(pattern)
                 views.append(pattern.result())
                 queued = patterns_by_time_granularity[time_granularity]
-                # If we have one more pattern for this time granularity
-                # Submit it because now we have pre-calculated Time Aggregation
                 if queued:
-                    pending_pattern = pattern_executor.submit(queued.popleft().run, metric_view, metric)
-                    submitted_patterns[pending_pattern] = time_granularity
-                    pending_patterns.add(pending_pattern)
+                    pending_pattern = patterns_executor.submit(queued.popleft().run, metric_view, metric)
+                    pending_patterns[pending_pattern] = time_granularity
+                    pending.add(pending_pattern)
 
         return views
+
+
+def submit_pattern_for_each_time_granularity(
+    patterns_executor: ThreadPoolExecutor,
+    patterns_by_time_granularity: dict[TimeGranularity, deque[PatternAggregator]],
+    metric_view: MetricView,
+    metric: Metric,
+) -> dict[Future[MetricView], TimeGranularity]:
+    """
+    Submit first pattern for each time granularity.
+    This will give us ability to use pre calculated Time Aggregation for next pattern of same time granularity.
+    If we have more than one pattern for same time granularity
+    """
+    pending_patterns: dict[Future[MetricView], TimeGranularity] = {}
+    for time_granularity, patterns in patterns_by_time_granularity.items():
+        pending_pattern = patterns_executor.submit(patterns.popleft().run, metric_view, metric)
+        pending_patterns[pending_pattern] = time_granularity
+    return pending_patterns
 
 
 def group_patterns_by_time_granularity(
