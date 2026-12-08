@@ -75,7 +75,7 @@ def make_calendar(rows: list[tuple[str, str, int, datetime, float]]) -> Calendar
 def build_raw_input_data(
     system: Any,
     taxon_by_model: dict[str, str],
-    view_config: ViewConfig,
+    view_configs: list[ViewConfig],
     simulation_tables: list[SimulationTable],
     calendar: Calendar,
     catalogs: list[Catalog] | None = None,
@@ -86,7 +86,8 @@ def build_raw_input_data(
     enough to drive the pipeline steps under test.
     """
     catalogs = catalogs or []
-    view_config.populate_with_metrics(catalogs)
+    for view_config in view_configs:
+        view_config.populate_with_metrics(catalogs)
     return RawInputData(
         taxonomy=Taxonomy(id="taxonomy"),
         libraries=[
@@ -96,7 +97,7 @@ def build_raw_input_data(
             )
         ],
         system=system,
-        view_configs=[view_config],
+        view_configs=view_configs,
         simulation_tables=simulation_tables,
         calendar=calendar,
         catalogs=catalogs,
