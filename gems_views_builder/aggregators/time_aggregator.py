@@ -65,7 +65,8 @@ class TimeAggregator(CreatePersistingView):
                     "breakdown_properties",
                     "scenario_id",
                     "view_date",
-                ]
+                ],
+                maintain_order=True,
             )
             .agg(aggreg_op)
             .select(
