@@ -5,11 +5,11 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, ClassVar
 
 from gems_views_builder.input.catalog import Metric
+from gems_views_builder.input.view_config import TimeGranularity
 from gems_views_builder.metric_view import MetricView
 
 if TYPE_CHECKING:
     from gems_views_builder.aggregators.pattern_aggregator import PatternAggregator
-    from gems_views_builder.input.view_config import TimeGranularity
 
 
 class PatternsAggregatorParallelExecutor:
@@ -41,7 +41,7 @@ class PatternsAggregatorParallelExecutor:
 
     def submit_pattern_for_each_time_granularity(
         self,
-        patterns_by_time_granularity: dict[TimeGranularity, list[PatternAggregator]],
+        patterns_by_time_granularity: dict[TimeGranularity, list["PatternAggregator"]],
         metric_view: MetricView,
         metric: Metric,
     ) -> dict[Future[MetricView], TimeGranularity]:
