@@ -45,4 +45,4 @@ def create_view_building_input(
 
 
 def concat_simulation_tables(simulation_tables: list[SimulationTable]) -> pl.LazyFrame:
-    return pl.concat([table.dataframe for table in simulation_tables])
+    return pl.concat([table.dataframe for table in simulation_tables]).sort(["component", "output"])
