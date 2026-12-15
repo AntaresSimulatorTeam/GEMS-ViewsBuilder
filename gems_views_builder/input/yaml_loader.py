@@ -20,6 +20,23 @@ _SCALAR_TAGS = {
 }
 
 
+class _SchemaLoader(yaml.SafeLoader):
+    def __init__(self, stream: TextIO) -> None:
+        super().__init__(stream)
+        self.active_merges: set[Node] = set()
+
+    def flatten_mapping(self, node: MappingNode) -> None:
+        if node in self.active_merges:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping", node.start_mark, "found recursive merge", node.start_mark
+            )
+        self.active_merges.add(node)
+        try:
+            super().flatten_mapping(node)
+        finally:
+            self.active_merges.remove(node)
+
+
 def _unwrap_type(annotation: Any) -> Any:
     """Unwrap annotations and nullable types without choosing a mixed union branch."""
     while True:
@@ -57,26 +74,42 @@ def _fields_by_key(model: type[BaseModel]) -> dict[str, Any]:
     return fields
 
 
-def _construct(loader: yaml.SafeLoader, node: Node, annotation: Any) -> Any:
+def _construct(loader: yaml.SafeLoader, node: Node, annotation: Any, active: set[Node]) -> Any:
+    if node in active:
+        raise yaml.constructor.ConstructorError(
+            "while constructing a document", node.start_mark, "found recursive alias", node.start_mark
+        )
+    active.add(node)
+    try:
+        return _construct_value(loader, node, annotation, active)
+    finally:
+        active.remove(node)
+
+
+def _construct_value(loader: yaml.SafeLoader, node: Node, annotation: Any, active: set[Node]) -> Any:
     annotation = _unwrap_type(annotation)
     if isinstance(node, ScalarNode) and _is_string_type(annotation) and node.tag in _SCALAR_TAGS:
         return node.value
 
     if isinstance(node, MappingNode) and isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        return _construct_mapping(loader, node, _fields_by_key(annotation))
+        return _construct_mapping(loader, node, _fields_by_key(annotation), active)
 
     origin = get_origin(annotation)
     if isinstance(node, SequenceNode) and origin in (list, tuple):
         args = get_args(annotation)
         if origin is list or (len(args) == 2 and args[1] is Ellipsis):
             item_type = args[0] if args else Any
-            return [_construct(loader, item, item_type) for item in node.value]
-        return [_construct(loader, item, args[i] if i < len(args) else Any) for i, item in enumerate(node.value)]
+            return [_construct(loader, item, item_type, active) for item in node.value]
+        return [
+            _construct(loader, item, args[i] if i < len(args) else Any, active) for i, item in enumerate(node.value)
+        ]
 
     return loader.construct_object(node, deep=True)
 
 
-def _construct_mapping(loader: yaml.SafeLoader, node: MappingNode, fields: dict[str, Any]) -> dict[Any, Any]:
+def _construct_mapping(
+    loader: yaml.SafeLoader, node: MappingNode, fields: dict[str, Any], active: set[Node]
+) -> dict[Any, Any]:
     # Match SafeLoader's merge-key precedence before selecting field types. Do not
     # cache the values: an alias can be used in fields with different types.
     loader.flatten_mapping(node)
@@ -89,17 +122,30 @@ def _construct_mapping(loader: yaml.SafeLoader, node: MappingNode, fields: dict[
             raise yaml.constructor.ConstructorError(
                 "while constructing a mapping", node.start_mark, "found unhashable key", key_node.start_mark
             ) from exc
-        result[key] = _construct(loader, value_node, fields.get(key, Any))
+        result[key] = _construct(loader, value_node, fields.get(key, Any), active)
     return result
 
 
-def load_schema_yaml(stream: TextIO, root_key: str, schema: type[BaseModel]) -> Any:
-    """Load a document, preserving scalar text in the schema's string fields."""
-    loader = yaml.SafeLoader(stream)
+def load_schema_yaml(stream: TextIO, root_key: str, schema: type[BaseModel]) -> dict[Any, Any]:
+    """Load a document, preserving scalar text in the schema's string fields.
+
+    Schema traversal supports models, lists, tuples, nullable types, and simple
+    field aliases. Other annotations use ordinary SafeLoader construction.
+    """
+    loader = _SchemaLoader(stream)
     try:
         node = loader.get_single_node()
-        if isinstance(node, MappingNode):
-            return _construct_mapping(loader, node, {root_key: schema})
-        return loader.construct_object(node, deep=True) if node is not None else None
+        if not isinstance(node, MappingNode):
+            raise ValueError(
+                f"YAML document {getattr(stream, 'name', '<stream>')} must be a mapping with "
+                f"'{root_key}' key at the root"
+            )
+        raw = _construct_mapping(loader, node, {root_key: schema}, {node})
+        if root_key not in raw:
+            raise ValueError(
+                f"YAML document {getattr(stream, 'name', '<stream>')} must be a mapping with "
+                f"'{root_key}' key at the root"
+            )
+        return raw
     finally:
         loader.dispose()  # type: ignore[no-untyped-call]

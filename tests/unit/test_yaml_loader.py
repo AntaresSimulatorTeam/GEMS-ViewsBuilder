@@ -3,11 +3,18 @@
 
 from enum import Enum
 from io import StringIO
+from pathlib import Path
+from typing import Any, Callable
 
 import pytest
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from gems_views_builder.input.catalog import load_catalog_file
+from gems_views_builder.input.library import load_lib_file
+from gems_views_builder.input.system import load_system
+from gems_views_builder.input.taxonomy import load_taxonomy
+from gems_views_builder.input.view_config import load_view_config_from_yaml
 from gems_views_builder.input.yaml_loader import load_schema_yaml
 
 
@@ -114,3 +121,42 @@ def test_nested_models_and_fixed_tuples() -> None:
     result = Container.model_validate(raw["root"])
     assert result.nested.field_name == "001"
     assert result.pair == ("no", False)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "root: &a {child: *a}",
+        "root: {children: &a [{children: *a}]}",
+        "root: &a {<<: *a}",
+    ],
+)
+def test_recursive_aliases_are_rejected(text: str) -> None:
+    class Recursive(BaseModel):
+        child: "Recursive | None" = None
+        children: list["Recursive"] = []
+
+    Recursive.model_rebuild()
+    with pytest.raises(yaml.constructor.ConstructorError, match="recursive"):
+        load_schema_yaml(StringIO(text), "root", Recursive)
+
+
+@pytest.mark.parametrize("text", ["", "null", "[]", "scalar", "{other: value}"])
+@pytest.mark.parametrize(
+    ("root_key", "load"),
+    [
+        ("catalog", load_catalog_file),
+        ("library", load_lib_file),
+        ("system", lambda path: load_system(path, [])),
+        ("taxonomy", load_taxonomy),
+        ("view", load_view_config_from_yaml),
+    ],
+)
+def test_loaders_reject_missing_or_invalid_document_root(
+    tmp_path: Path, text: str, root_key: str, load: Callable[[Path], Any]
+) -> None:
+    path = tmp_path / "input.yml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=f"'{root_key}' key at the root") as error:
+        load(path)
+    assert str(path) in str(error.value)

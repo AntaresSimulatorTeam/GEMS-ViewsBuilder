@@ -84,7 +84,7 @@ def load_system(system_file_path: Path, yml_libs: list[LibrarySchema]) -> System
     logging.info("Loading system")
     with open(system_file_path, encoding="utf-8") as f:
         raw = load_schema_yaml(f, "system", SystemSchema)
-        yml_system = SystemSchema.model_validate(raw["system"])
+    yml_system = SystemSchema.model_validate(raw["system"])
     resolved_system = resolve_system(yml_system, resolve_library(yml_libs))
     logging.info(f"System loaded and resolved from {system_file_path}")
     return System(resolved_system)

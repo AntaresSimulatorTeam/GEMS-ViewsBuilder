@@ -154,6 +154,4 @@ def load_catalog_file(catalog_file_path: Path) -> CatalogData:
         raise FileNotFoundError(f"Catalog file {catalog_file_path} not found")
     with open(catalog_file_path, encoding="utf-8") as f:
         raw = load_schema_yaml(f, "catalog", CatalogData)
-    if "catalog" not in raw:
-        raise ValueError(f"catalog.yml file {catalog_file_path} is missing the 'catalog' key at the root")
     return CatalogData.model_validate(raw["catalog"])
