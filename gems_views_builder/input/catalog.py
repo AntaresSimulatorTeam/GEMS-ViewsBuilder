@@ -10,10 +10,10 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-import yaml
 from pydantic import field_validator
 
 from gems_views_builder.base_model import ViewBuilderBasedModel
+from gems_views_builder.input.yaml_loader import load_schema_yaml
 
 """
 They are the same for now but we could keep them separated for future use.
@@ -153,7 +153,7 @@ def load_catalog_file(catalog_file_path: Path) -> CatalogData:
     if not catalog_file_path.exists():
         raise FileNotFoundError(f"Catalog file {catalog_file_path} not found")
     with open(catalog_file_path, encoding="utf-8") as f:
-        raw = yaml.safe_load(f)
+        raw = load_schema_yaml(f, "catalog", CatalogData)
     if "catalog" not in raw:
         raise ValueError(f"catalog.yml file {catalog_file_path} is missing the 'catalog' key at the root")
     return CatalogData.model_validate(raw["catalog"])

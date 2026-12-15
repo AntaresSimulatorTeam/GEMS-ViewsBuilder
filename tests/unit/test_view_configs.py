@@ -41,6 +41,30 @@ def write_view_config(tmp_path: Path, view: dict[str, Any]) -> Path:
     return path
 
 
+def test_view_config_preserves_strings_and_boolean_flags(tmp_path: Path) -> None:
+    path = tmp_path / "view.yml"
+    path.write_text("""\
+view:
+  id: no
+  taxonomy: 001
+  scope:
+    location: {taxonomy-category: yes}
+  aggregations-patterns:
+    - id: 001
+      time-granularity: hour
+      scenario: no
+      location-filter: [no, 001]
+  metrics: [{id: catalog.LOAD}]
+""")
+    config = load_view_config(path)
+    assert config.id == "no"
+    assert config.taxonomy_id == "001"
+    assert config.location_taxonomy_category == "yes"
+    assert config.aggregation_patterns[0].id == "001"
+    assert config.aggregation_patterns[0].scenario is False
+    assert config.aggregation_patterns[0].location_filter == ["no", "001"]
+
+
 @pytest.fixture
 def view_config_yaml() -> dict[str, Any]:
     return cast(dict[str, Any], yaml.safe_load(VIEW_CONFIG_YAML))

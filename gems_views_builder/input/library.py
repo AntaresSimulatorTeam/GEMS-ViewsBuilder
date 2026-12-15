@@ -7,7 +7,10 @@ import logging
 from pathlib import Path
 from typing import cast
 
-from gems_craft.model.parsing import LibrarySchema, parse_yaml_library  # type: ignore
+from gems_craft.model.parsing import LibrarySchema  # type: ignore
+from pydantic import ValidationError
+
+from gems_views_builder.input.yaml_loader import load_schema_yaml
 
 
 class Library(LibrarySchema):  # type: ignore[misc]
@@ -58,10 +61,12 @@ def associate_models_with_a_taxon(libraries: list[Library]) -> dict[str, str]:
 
 
 def load_lib_file(library_file_path: Path) -> LibrarySchema:
-    # # GEMS Craft future library could have option to load library model from path
-    # # Current blueprint of method inside gemspy is typing.TextIO idk why ?
     logging.debug(f"Loading library YAML from {library_file_path}")
     with open(library_file_path, encoding="utf-8") as f:
-        yml_lib = parse_yaml_library(f)
+        raw = load_schema_yaml(f, "library", LibrarySchema)
+    try:
+        yml_lib = LibrarySchema.model_validate(raw["library"])
+    except ValidationError as e:
+        raise ValueError(f"An error occurred during parsing: {e}") from e
     logging.debug("Library YAML parsed successfully")
     return yml_lib

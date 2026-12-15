@@ -12,7 +12,9 @@ from gems_craft.model.resolve_library import resolve_library  # type: ignore
 from gems_craft.study import Component as GemsPyComponent  # type: ignore
 from gems_craft.study import PortRef
 from gems_craft.study import System as GemsPySystem
-from gems_craft.study.parsing import ComponentSchema, SystemSchema, parse_yaml_system  # type: ignore
+from gems_craft.study.parsing import ComponentSchema, SystemSchema  # type: ignore
+
+from gems_views_builder.input.yaml_loader import load_schema_yaml
 
 
 class System:
@@ -81,7 +83,8 @@ def resolve_system(yml_system: SystemSchema, resolved_libraries: dict[str, Any])
 def load_system(system_file_path: Path, yml_libs: list[LibrarySchema]) -> System:
     logging.info("Loading system")
     with open(system_file_path, encoding="utf-8") as f:
-        yml_system = parse_yaml_system(f)
+        raw = load_schema_yaml(f, "system", SystemSchema)
+        yml_system = SystemSchema.model_validate(raw["system"])
     resolved_system = resolve_system(yml_system, resolve_library(yml_libs))
     logging.info(f"System loaded and resolved from {system_file_path}")
     return System(resolved_system)

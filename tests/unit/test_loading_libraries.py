@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from gems_craft.model.parsing import ModelSchema  # type: ignore
 
-from gems_views_builder.input.library import create_lib_from_yml, load_yml_libs
+from gems_views_builder.input.library import create_lib_from_yml, load_lib_file, load_yml_libs
 from gems_views_builder.multiple_files_collector import collect_yml_from_dir
 
 LIBRARY_YAML_1 = """\
@@ -65,3 +65,26 @@ def test_library_fully_loaded(tmp_path: Path) -> None:
     assert lib.id == "library_1"
     assert lib.models == [ModelSchema(id="generator", taxonomy_category="production")]
     assert lib.taxon_by_model == {"generator": "production"}
+
+
+def test_library_preserves_string_scalars(tmp_path: Path) -> None:
+    path = tmp_path / "library.yml"
+    path.write_text("""\
+library:
+  id: no
+  dependencies: [001, yes]
+  version: 001
+  models:
+    - id: 001
+      variables:
+        - id: no
+          lower-bound: 001
+          time-dependent: no
+""")
+    library = load_lib_file(path)
+    assert library.id == "no"
+    assert library.dependencies == ["001", "yes"]
+    assert library.version == "001"
+    assert library.models[0].id == "001"
+    assert library.models[0].variables[0].lower_bound == "001"
+    assert library.models[0].variables[0].time_dependent is False
