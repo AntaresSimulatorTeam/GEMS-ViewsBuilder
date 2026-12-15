@@ -14,6 +14,25 @@ def test_taxonomy_loads(test_dataset_dir: Path) -> None:
     assert len(taxonomy.categories) > 0
 
 
+def test_taxonomy_preserves_string_scalars(tmp_path: Path) -> None:
+    path = tmp_path / "taxonomy.yml"
+    path.write_text("""\
+taxonomy:
+  id: no
+  description: 001
+  categories:
+    - id: yes
+      parent-category: no
+      properties: [{id: 001}]
+""")
+    taxonomy = load_taxonomy(path)
+    assert taxonomy.id == "no"
+    assert taxonomy.description == "001"
+    assert taxonomy.categories[0].id == "yes"
+    assert taxonomy.categories[0].parent_category == "no"
+    assert taxonomy.categories[0].properties[0].id == "001"
+
+
 def test_taxonomy_categories_are_typed(test_dataset_dir: Path) -> None:
     taxonomy = load_taxonomy(test_dataset_dir / "taxonomy.yml")
     for category in taxonomy.categories:
