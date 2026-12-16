@@ -23,9 +23,8 @@ class Component:
     taxonomy_category: str | None = None
     # Connections holding the peer components connected on each port
     connections: ConnectionsThroughPort = field(default_factory=ConnectionsThroughPort)
-    # Where this component is located for a given (location_port, taxonomy_category).
-    # Missing key: no location for that port/category.
-    locations: dict[tuple[str | None, str], "Component"] = field(default_factory=dict)
+    # Candidates indexed independently of metrics; connections retain all peers on a port.
+    locations: dict[tuple[str | None, str], list["Component"]] = field(default_factory=dict)
 
     @property
     def id(self) -> str:
@@ -44,18 +43,23 @@ class Component:
     def set_taxonomy_category(self, taxonomy_category: str) -> None:
         self.taxonomy_category = taxonomy_category
 
-    def is_located_at(self, location_port: str | None, location_taxonomy_category: str) -> bool:
-        """Whether a location was precomputed for ``(location_port, location_taxonomy_category)``."""
-        located = (location_port, location_taxonomy_category) in self.locations
-        if not located:
-            logging.debug(
-                f"Component {self.id!r} has no resolved location for "
-                f"port {location_port!r} and taxonomy category {location_taxonomy_category!r}"
-            )
-        return located
-
     def location(self, location_port: str | None, location_taxonomy_category: str) -> "Component":
-        return self.locations[(location_port, location_taxonomy_category)]
+        if location_port is None:
+            if self.taxonomy_category != location_taxonomy_category:
+                raise ValueError(
+                    f"Component {self.id!r} has taxonomy category {self.taxonomy_category!r}, "
+                    f"expected {location_taxonomy_category!r}"
+                )
+        else:
+            peers = self.connections.get_components(location_port)
+            if len(peers) != 1:
+                raise ValueError(f"Component {self.id!r} port {location_port} has {len(peers)} peers, expected 1")
+            if peers[0].taxonomy_category != location_taxonomy_category:
+                raise ValueError(
+                    f"Component {self.id!r} port {location_port} has peer {peers[0].id!r} "
+                    f"with taxonomy category {peers[0].taxonomy_category!r}, expected {location_taxonomy_category!r}"
+                )
+        return self.locations[(location_port, location_taxonomy_category)][0]
 
     def match_extra_locations(self, extra_locations: list[str]) -> list[str]:
         """Return property values for configured extra-location keys present on this component."""

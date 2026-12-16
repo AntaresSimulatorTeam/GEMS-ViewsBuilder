@@ -22,10 +22,8 @@ class MetricStructureTableBuilder:
         for term in metric.terms:
             log_term_processing(metric, term)
             for c in self.components_by_taxon[term.taxonomy_category]:
-                if c.match(metric.filter) and c.is_located_at(
-                    term.location_port, self.view_config.location_taxonomy_category
-                ):
-                    location_component = c.location(term.location_port, self.view_config.location_taxonomy_category)
+                location_component = c.location(term.location_port, self.view_config.location_taxonomy_category)
+                if c.match(metric.filter):
                     locations = [location_component.id] + location_component.match_extra_locations(
                         self.view_config.extra_locations
                     )

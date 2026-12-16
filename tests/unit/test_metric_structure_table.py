@@ -5,15 +5,14 @@ from types import SimpleNamespace
 
 from gems_views_builder.common import CHUNK_NUMBER, murmur_hash
 from gems_views_builder.input.catalog import AggregOperatorType, Metric, Term
-from gems_views_builder.input.component import Component
+from gems_views_builder.input.component import Component, supply_components_with_locations
 from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
 from gems_views_builder.metric_structure_table import MetricStructureTable, get_pair_lookup_rows
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
 
 
 def make_component(component_id: str, taxonomy_category: str) -> Component:
-    component = Component(SimpleNamespace(id=component_id, taxonomy_category=taxonomy_category))
-    return component
+    return Component(SimpleNamespace(id=component_id, properties={}), taxonomy_category=taxonomy_category)
 
 
 def make_metric(metric_id: str, taxonomy_category: str, output_id: str) -> Metric:
@@ -82,6 +81,7 @@ def test_build_metric_structure_tables() -> None:
         "generators": [make_component("gen_1", "generators"), make_component("gen_2", "generators")],
         "loads": [make_component("load_1", "loads")],
     }
+    supply_components_with_locations([component for components in components_by_taxon.values() for component in components])
 
     # Act
     metric_structure_tables = build_metric_structure_tables(

@@ -23,7 +23,6 @@ from pytest import approx
 
 from gems_views_builder.__main__ import build_components_by_taxon
 from gems_views_builder.input.catalog import AggregOperatorType, Catalog, Metric, PropertySchema, Term
-from gems_views_builder.input.component import supply_components_with_locations
 from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.simulation_table import create_simulation_table_chunks
 from gems_views_builder.input.view_building_input import create_view_building_input, make_filtered_simulation_table
@@ -180,7 +179,6 @@ def test_extra_locations_values_in_final_metric_views() -> None:
     # Arrange
     input_data = build_input()
     components_by_taxon = build_components_by_taxon(input_data)
-    supply_components_with_locations(components_by_taxon, input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
     pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
     filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)

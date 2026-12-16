@@ -3,9 +3,13 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from gems_views_builder.input.component import (
     Component,
+    ConnectionsThroughPort,
     group_components_by_taxon,
+    supply_components_with_locations,
     supply_components_with_taxon,
 )
 
@@ -16,11 +20,53 @@ def make_raw_component(component_id: str, model: str, properties: dict[str, str]
 
 def test_location_none_returns_own_component() -> None:
     component = Component(make_raw_component("area", "basic_lib.area"))
-    component.locations[(None, "balance")] = component
-    assert component.is_located_at(None, "balance") is True
+    component.taxonomy_category = "balance"
+    supply_components_with_locations([component])
     location = component.location(None, "balance")
     assert location.id == "area"
     assert location.match_extra_locations([]) == []
+
+
+def test_locations_are_indexed_from_connections_without_metrics() -> None:
+    owner = Component(make_raw_component("link", "lib.link"), taxonomy_category="link")
+    first = Component(make_raw_component("first", "lib.bus"), taxonomy_category="balance")
+    second = Component(make_raw_component("second", "lib.bus"), taxonomy_category="balance")
+    other = Component(make_raw_component("other", "lib.other"), taxonomy_category="other")
+    owner.connections = ConnectionsThroughPort(
+        port_components={"p0": [first], "p1": [second], "unused": [first, other]}
+    )
+    supply_components_with_locations([owner, first, second, other])
+
+    assert owner.location(None, "link") is owner
+    assert owner.location("p0", "balance") is first
+    assert owner.location("p1", "balance") is second
+    assert owner.locations[("unused", "balance")] == [first]
+    assert owner.locations[("unused", "other")] == [other]
+    with pytest.raises(ValueError, match="unused has 2 peers, expected 1"):
+        owner.location("unused", "balance")
+
+    supply_components_with_locations([owner, first, second, other])
+    assert owner.locations[("unused", "balance")] == [first]
+
+
+def test_location_rejects_missing_peer_and_wrong_categories() -> None:
+    owner = Component(make_raw_component("gen", "lib.gen"), taxonomy_category="production")
+    peer = Component(make_raw_component("bus", "lib.bus"), taxonomy_category="balance")
+    owner.connections = ConnectionsThroughPort(port_components={"p": [peer]})
+    supply_components_with_locations([owner, peer])
+
+    with pytest.raises(ValueError, match="has 0 peers, expected 1"):
+        owner.location("missing", "balance")
+    with pytest.raises(ValueError, match="peer 'bus'.*expected 'other'"):
+        owner.location("p", "other")
+    with pytest.raises(ValueError, match="taxonomy category 'production', expected 'balance'"):
+        owner.location(None, "balance")
+
+
+def test_locations_require_taxonomy_categories() -> None:
+    component = Component(make_raw_component("gen", "lib.gen"))
+    with pytest.raises(ValueError, match="gen.*no taxonomy category"):
+        supply_components_with_locations([component])
 
 
 def test_match_extra_locations_reads_own_properties() -> None:

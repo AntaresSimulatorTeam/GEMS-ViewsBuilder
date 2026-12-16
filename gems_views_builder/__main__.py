@@ -12,7 +12,6 @@ from gems_views_builder.input.component import (
     create_components,
     enrich_components,
     group_components_by_taxon,
-    supply_components_with_locations,
 )
 from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.simulation_table import create_simulation_table_chunks
@@ -48,7 +47,6 @@ def run_view_building_process(input_paths: InputPaths, view_sinker: ViewSinker) 
     populate_view_configs_with_metrics(raw_input_data.view_configs, raw_input_data.catalogs)
     components_by_taxon = build_components_by_taxon(raw_input_data)
 
-    supply_components_with_locations(components_by_taxon, raw_input_data.view_configs)
     ms_tables_by_view_config = build_metric_structure_tables(raw_input_data.view_configs, components_by_taxon)
     pair_lookup_rows = get_pair_lookup_rows(ms_tables_by_view_config)
     pair_lookup_table = PersistentPairLookupTable(pair_lookup_rows)
