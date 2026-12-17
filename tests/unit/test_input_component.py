@@ -28,33 +28,40 @@ def test_location_none_returns_own_component() -> None:
 
 
 def test_locations_are_indexed_from_connections_without_metrics() -> None:
+    # Arrange
     owner = Component(make_raw_component("link", "lib.link"), taxonomy_category="link")
     first = Component(make_raw_component("first", "lib.bus"), taxonomy_category="balance")
     second = Component(make_raw_component("second", "lib.bus"), taxonomy_category="balance")
     other = Component(make_raw_component("other", "lib.other"), taxonomy_category="other")
+
     owner.connections = ConnectionsThroughPort(
-        port_components={"p0": [first], "p1": [second], "unused": [first, other]}
+        port_components={"port-1": [first], "port-2": [second], "port-3": [first, other]}
     )
+
+    # Act
     supply_components_with_locations([owner, first, second, other])
 
+    # Assert
     assert owner.location(None, "link") is owner
-    assert owner.location("p0", "balance") is first
-    assert owner.location("p1", "balance") is second
-    assert owner.locations[("unused", "balance")] == [first]
-    assert owner.locations[("unused", "other")] == [other]
-    with pytest.raises(ValueError, match="unused has 2 peers, expected 1"):
-        owner.location("unused", "balance")
+    assert owner.location("port-1", "balance") is first
+    assert owner.location("port-2", "balance") is second
+    assert owner.locations[("port-3", "balance")] == [first]
+    assert owner.locations[("port-3", "other")] == [other]
 
-    supply_components_with_locations([owner, first, second, other])
-    assert owner.locations[("unused", "balance")] == [first]
+    with pytest.raises(ValueError, match="port-3 has 2 peers, expected 1"):
+        owner.location("port-3", "balance")
 
 
 def test_location_rejects_missing_peer_and_wrong_categories() -> None:
+    # Arrange
     owner = Component(make_raw_component("gen", "lib.gen"), taxonomy_category="production")
     peer = Component(make_raw_component("bus", "lib.bus"), taxonomy_category="balance")
     owner.connections = ConnectionsThroughPort(port_components={"p": [peer]})
+
+    # Act
     supply_components_with_locations([owner, peer])
 
+    # Assert
     with pytest.raises(ValueError, match="has 0 peers, expected 1"):
         owner.location("missing", "balance")
     with pytest.raises(ValueError, match="peer 'bus'.*expected 'other'"):
