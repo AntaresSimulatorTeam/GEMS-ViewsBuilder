@@ -12,7 +12,6 @@ from gems_craft.study import Component as GemsPyComponent  # type: ignore
 from gems_views_builder.input.component.component import Component
 from gems_views_builder.input.component.connection import ConnectionsThroughPort
 from gems_views_builder.input.library import associate_models_with_a_taxon
-from gems_views_builder.input.view_config import ViewConfig
 
 if TYPE_CHECKING:
     from gems_views_builder.input.raw_input_data import RawInputData
@@ -27,6 +26,7 @@ def enrich_components(components: list[Component], raw_input_data: RawInputData)
     supply_components_with_taxon(components, associate_models_with_a_taxon(raw_input_data.libraries))
     component_port_connections = build_component_port_connections(raw_input_data.system.connections)
     supply_components_with_port_connections(components, component_port_connections)
+    supply_components_with_locations(components)
 
 
 def supply_components_with_taxon(components: list[Component], taxonomy_category_by_model: dict[str, str]) -> None:
@@ -107,52 +107,15 @@ def build_component_port_connections(connections: list[Any]) -> dict[str, dict[s
     return component_port_connections
 
 
-def supply_components_with_locations(
-    components_by_taxon: dict[str, list[Component]],
-    view_configs: list[ViewConfig],
-) -> None:
-    """Precompute each component's metric locations from catalog terms.
-
-    Must run after:
-    - ``supply_components_with_taxon``
-    - ``supply_components_with_port_connections``
-
-    For each metric term and each component in that term's taxonomy category,
-    resolve ``(location_port, location_taxonomy_category)`` once per component
-    (later metrics that reuse the same term shape are skipped):
-
-    - ``location_port is None``: the component is its own location; store
-      ``(None, location_taxonomy_category) -> component``.
-    - ``location_port`` is set: require exactly one peer on that port belonging to
-      ``location_taxonomy_category``, then store that peer component; more than one raises.
-
-    Later read via ``Component.is_located_at`` / ``Component.location``, which look up
-    ``(location_port, location_taxonomy_category)`` in ``Component.locations``.
+def supply_components_with_locations(components: list[Component]) -> None:
     """
-    for view_config in view_configs:
-        for metric in view_config.metrics:
-            for term in metric.terms:
-                for c in components_by_taxon[term.taxonomy_category]:
-                    location_key = (term.location_port, view_config.location_taxonomy_category)
-                    if location_key in c.locations:
-                        continue
-                    if term.location_port is None:
-                        if term.taxonomy_category != view_config.location_taxonomy_category:
-                            raise ValueError(
-                                f"Component {c.id!r} has taxonomy category {c.taxonomy_category!r}, "
-                                f"expected {view_config.location_taxonomy_category!r}"
-                            )
-                        c.locations[location_key] = c
-                    else:
-                        supply_component_with_location(c, term.location_port, view_config.location_taxonomy_category)
-
-
-def supply_component_with_location(component: Component, location_port: str, location_taxonomy_category: str) -> None:
-    peers = component.connections.get_components(location_port)
-    if len(peers) != 1:
-        raise ValueError(f"Component {component.id!r} port {location_port} has {len(peers)} peers, expected 1")
-    if peers[0].taxonomy_category != location_taxonomy_category:
-        raise ValueError(
-            f"Component {component.id!r} port {location_port} has peer {peers[0].id!r} with taxonomy category {peers[0].taxonomy_category!r}, expected {location_taxonomy_category!r}"
-        )
-    component.locations[(location_port, location_taxonomy_category)] = peers[0]
+    Location requests are validated separately, so unused ports can have any number of peers.
+    """
+    for component in components:
+        if component.taxonomy_category is None:
+            raise ValueError(f"Component {component.id!r} has no taxonomy category")
+        component.locations = {(None, component.taxonomy_category): [component]}
+        for port, peers in component.connections.port_components.items():
+            for peer in peers:
+                if peer.taxonomy_category:  # not None
+                    component.locations.setdefault((port, peer.taxonomy_category), []).append(peer)

@@ -50,15 +50,13 @@ def make_view_config(metrics: list[Metric], location_taxonomy_category: str) -> 
 def build_components_by_taxonomy_category(
     system: Any,
     library: Any,
-    view_config: ViewConfig | None = None,
 ) -> dict[str, list[Component]]:
     components = [Component(component) for component in system.components]
     supply_components_with_taxon(components, associate_models_with_a_taxon([library]))
     components_by_taxon = group_components_by_taxon(components)
     component_port_connections = build_component_port_connections(system.connections)
     supply_components_with_port_connections(components, component_port_connections)
-    if view_config is not None:
-        supply_components_with_locations(components_by_taxon, [view_config])
+    supply_components_with_locations(components)
     return components_by_taxon
 
 
@@ -72,7 +70,7 @@ def test_3_components(test_files_root: Path) -> dict[str, Any]:
     catalog = load_catalog(test_3 / "catalogs" / "catalog.yml")
     view_config = load_view_config(test_3 / "view_config.yml")
     view_config.metrics = list(catalog.metrics.values())
-    components_by_taxon = build_components_by_taxonomy_category(system, library, view_config)
+    components_by_taxon = build_components_by_taxonomy_category(system, library)
     return {
         "system": system,
         "taxonomy": taxonomy,
@@ -227,16 +225,10 @@ def test_balance_structure_component(test_3_components: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_single_port_multiple_peers_of_other_categories_are_skipped_not_raised(
+def test_requested_port_with_multiple_peers_raises(
     test_3_components: dict[str, Any],
 ) -> None:
-    """A port wired to several peers is only ambiguous when more than one of them belongs to the
-    view's scope taxonomy category (here "balance").
-
-    In test_3, busA.p_balance_port connects to generator_A1, generator_A2, load_AL,
-    link_link_AB, none of which is a "balance" component, so no location can be resolved for
-    busA on that port: it must be skipped rather than raise.
-    """
+    """A requested port with multiple peers is invalid even when their categories differ."""
     # Arrange
     metric = Metric(
         id="BUS_PEER_TEST",
@@ -256,15 +248,12 @@ def test_single_port_multiple_peers_of_other_categories_are_skipped_not_raised(
     )
 
     # Act
-    table = builder.build(metric)
-
-    # Assert
-    assert table.dataframe.collect().height == 0
+    with pytest.raises(ValueError, match="p_balance_port.*peers, expected 1"):
+        builder.build(metric)
 
 
-def test_supply_components_with_locations_raises_on_genuine_ambiguity() -> None:
-    """Two peers on the same port both belonging to the term's taxonomy category is an actual
-    inconsistency and must raise during the up-front location precomputation."""
+def test_requested_location_raises_on_genuine_ambiguity() -> None:
+    """Indexing accepts multiple peers, but requesting that port raises."""
     # Arrange
     owner = make_component({})
     peer_1 = make_component({})
@@ -274,6 +263,8 @@ def test_supply_components_with_locations_raises_on_genuine_ambiguity() -> None:
     peer_2.taxonomy_category = "cat"
     owner.connections = ConnectionsThroughPort(port_components={"p0_port": [peer_1, peer_2]})
     components_by_taxon = {"cat": [owner]}
+    supply_components_with_locations([owner, peer_1, peer_2])
+
     metric = Metric(
         id="AMBIGUITY_TEST",
         terms=[Term(taxonomy_category="cat", output_id="o", location_port="p0_port")],
@@ -281,9 +272,30 @@ def test_supply_components_with_locations_raises_on_genuine_ambiguity() -> None:
         time_operator=AggregOperatorType.SUM,
     )
 
+    view_config = make_view_config([metric], "cat")
+
     # Act / Assert
     with pytest.raises(ValueError, match="p0_port"):
-        supply_components_with_locations(components_by_taxon, [make_view_config([metric], "cat")])
+        MetricStructureTableBuilder(view_config, components_by_taxon).build(metric)
+
+
+def test_filtered_out_components_still_have_locations_validated() -> None:
+    owner = make_component({"technology": "gas"})
+    owner.taxonomy_category = "cat"
+    supply_components_with_locations([owner])
+
+    metric = Metric(
+        id="FILTERED",
+        terms=[Term(taxonomy_category="cat", output_id="o", location_port="missing")],
+        terms_operator=AggregOperatorType.SUM,
+        time_operator=AggregOperatorType.SUM,
+        filter=PropertySchema(key="technology", value="nuclear"),
+    )
+
+    view_config = make_view_config([metric], "cat")
+
+    with pytest.raises(ValueError, match="missing has 0 peers"):
+        MetricStructureTableBuilder(view_config, {"cat": [owner]}).build(metric)
 
 
 def test_location_returns_peer_component(test_3_components: dict[str, Any]) -> None:
@@ -317,10 +329,6 @@ def test_none_location_port_resolves_to_the_component_itself(test_3_components: 
         ],
         terms_operator=AggregOperatorType.SUM,
         time_operator=AggregOperatorType.SUM,
-    )
-    supply_components_with_locations(
-        test_3_components["components_by_taxon"],
-        [make_view_config([metric], location_taxonomy_category)],
     )
     builder = MetricStructureTableBuilder(
         test_3_components["view_config"],
