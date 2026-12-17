@@ -10,13 +10,14 @@ from gems_views_builder.input.view_config import AggregationPattern, TimeGranula
 from gems_views_builder.metrics_structure_builder import MetricStructureTableBuilder
 
 
-def make_component(component_id: str, properties: dict[str, str] | None = None) -> Component:
+def make_component(component_id: str, taxonomy_category: str, properties: dict[str, str] | None = None) -> Component:
     return Component(
         SimpleNamespace(
             id=component_id,
             model=SimpleNamespace(id="lib.model"),
             properties=properties or {},
-        )
+        ),
+        taxonomy_category=taxonomy_category,
     )
 
 
@@ -29,11 +30,9 @@ def make_metric() -> Metric:
     )
 
 
-def connect_location(production: Component, balance_node: Component) -> None:
-    production.taxonomy_category = "production"
-    balance_node.taxonomy_category = "balance"
-    production.connections = ConnectionsThroughPort(port_components={"balance_port": [balance_node]})
-    supply_components_with_locations([production, balance_node])
+def connect_location(c: Component, connected_compo: Component) -> None:
+    c.connections = ConnectionsThroughPort(port_components={"balance_port": [connected_compo]})
+    supply_components_with_locations([c, connected_compo])
 
 
 def make_view_config(extra_locations: list[str] | None = None) -> ViewConfig:
@@ -108,10 +107,10 @@ def test_located_component_emits_primary_and_extra_locations() -> None:
     # Arrange
     # Balance node: this component is the location for the other component
     location_properties = {"country": "France", "district": "IleDeFrance", "city_part": "Downtown"}
-    balance_node = make_component("balance-node", properties=location_properties)
+    balance_node = make_component("balance-node", "balance", properties=location_properties)
 
     # Other component
-    production = make_component("some-prod")
+    production = make_component("some-prod", "production")
     connect_location(production, balance_node)
 
     components_by_taxon = {"balance": [balance_node], "production": [production]}
@@ -129,8 +128,8 @@ def test_located_component_emits_primary_and_extra_locations() -> None:
 
 def test_no_extra_locations_keeps_primary_only() -> None:
     # Arrange
-    balance_node = make_component("balance-node", properties={"country": "France"})
-    production = make_component("some-prod")
+    balance_node = make_component("balance-node", "balance", properties={"country": "France"})
+    production = make_component("some-prod", "production")
     connect_location(production, balance_node)
 
     components_by_taxon = {"balance": [balance_node], "production": [production]}
@@ -146,8 +145,8 @@ def test_no_extra_locations_keeps_primary_only() -> None:
 
 def test_missing_extra_properties_keeps_primary_only() -> None:
     # Arrange
-    balance_node = make_component("balance-node", properties={})
-    production = make_component("some-prod")
+    balance_node = make_component("balance-node", "balance", properties={})
+    production = make_component("some-prod", "production")
     connect_location(production, balance_node)
 
     components_by_taxon = {"balance": [balance_node], "production": [production]}
@@ -164,8 +163,8 @@ def test_missing_extra_properties_keeps_primary_only() -> None:
 
 def test_partial_extra_locations_emits_only_present_ones() -> None:
     # Arrange
-    balance_node = make_component("balance-node", properties={"country": "France", "district": "La Defense"})
-    production = make_component("some-prod")
+    balance_node = make_component("balance-node", "balance", properties={"country": "France", "district": "La Defense"})
+    production = make_component("some-prod", "production")
     connect_location(production, balance_node)
 
     components_by_taxon = {"balance": [balance_node], "production": [production]}
