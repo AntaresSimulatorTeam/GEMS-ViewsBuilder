@@ -108,8 +108,7 @@ def build_component_port_connections(connections: list[Any]) -> dict[str, dict[s
 
 
 def supply_components_with_locations(components: list[Component]) -> None:
-    """Index self and connected peers after assigning taxonomy categories and connections.
-
+    """
     Location requests are validated separately, so unused ports can have any number of peers.
     """
     for component in components:
@@ -118,7 +117,6 @@ def supply_components_with_locations(components: list[Component]) -> None:
         locations: dict[tuple[str | None, str], list[Component]] = {(None, component.taxonomy_category): [component]}
         for port, peers in component.connections.port_components.items():
             for peer in peers:
-                if peer.taxonomy_category is None:
-                    raise ValueError(f"Component {peer.id!r} has no taxonomy category")
-                locations.setdefault((port, peer.taxonomy_category), []).append(peer)
+                if peer.taxonomy_category: # not None
+                    locations.setdefault((port, peer.taxonomy_category), []).append(peer)
         component.locations = locations
