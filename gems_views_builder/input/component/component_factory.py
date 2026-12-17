@@ -114,9 +114,8 @@ def supply_components_with_locations(components: list[Component]) -> None:
     for component in components:
         if component.taxonomy_category is None:
             raise ValueError(f"Component {component.id!r} has no taxonomy category")
-        locations: dict[tuple[str | None, str], list[Component]] = {(None, component.taxonomy_category): [component]}
+        component.locations = {(None, component.taxonomy_category): [component]}
         for port, peers in component.connections.port_components.items():
             for peer in peers:
-                if peer.taxonomy_category: # not None
-                    locations.setdefault((port, peer.taxonomy_category), []).append(peer)
-        component.locations = locations
+                if peer.taxonomy_category:  # not None
+                    component.locations.setdefault((port, peer.taxonomy_category), []).append(peer)
