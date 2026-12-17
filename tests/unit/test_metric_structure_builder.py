@@ -263,6 +263,8 @@ def test_requested_location_raises_on_genuine_ambiguity() -> None:
     peer_2.taxonomy_category = "cat"
     owner.connections = ConnectionsThroughPort(port_components={"p0_port": [peer_1, peer_2]})
     components_by_taxon = {"cat": [owner]}
+    supply_components_with_locations([owner, peer_1, peer_2])
+
     metric = Metric(
         id="AMBIGUITY_TEST",
         terms=[Term(taxonomy_category="cat", output_id="o", location_port="p0_port")],
@@ -270,15 +272,18 @@ def test_requested_location_raises_on_genuine_ambiguity() -> None:
         time_operator=AggregOperatorType.SUM,
     )
 
+    view_config = make_view_config([metric], "cat")
+
     # Act / Assert
-    supply_components_with_locations([owner, peer_1, peer_2])
     with pytest.raises(ValueError, match="p0_port"):
-        MetricStructureTableBuilder(make_view_config([metric], "cat"), components_by_taxon).build(metric)
+        MetricStructureTableBuilder(view_config, components_by_taxon).build(metric)
 
 
 def test_filtered_out_components_still_have_locations_validated() -> None:
     owner = make_component({"technology": "gas"})
     owner.taxonomy_category = "cat"
+    supply_components_with_locations([owner])
+
     metric = Metric(
         id="FILTERED",
         terms=[Term(taxonomy_category="cat", output_id="o", location_port="missing")],
@@ -286,10 +291,11 @@ def test_filtered_out_components_still_have_locations_validated() -> None:
         time_operator=AggregOperatorType.SUM,
         filter=PropertySchema(key="technology", value="nuclear"),
     )
-    supply_components_with_locations([owner])
+
+    view_config = make_view_config([metric], "cat")
 
     with pytest.raises(ValueError, match="missing has 0 peers"):
-        MetricStructureTableBuilder(make_view_config([metric], "cat"), {"cat": [owner]}).build(metric)
+        MetricStructureTableBuilder(view_config, {"cat": [owner]}).build(metric)
 
 
 def test_location_returns_peer_component(test_3_components: dict[str, Any]) -> None:
