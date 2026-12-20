@@ -1,4 +1,4 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 # Library of models for the emulation of PyPSA
@@ -272,6 +272,11 @@ library:
         #- port: q_balance_port
         #  field: flow
         #  definition: q
+      extra-outputs:
+        - id: p0_port.flow
+          expression: -p0
+        - id: p1_port.flow
+          expression: efficiency * p0
       constraints:
         - id: p0_upper
           expression: p0 <= p_max_pu * p_nom

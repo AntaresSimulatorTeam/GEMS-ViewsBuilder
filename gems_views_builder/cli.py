@@ -1,4 +1,4 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 """Command line interface for GEMS-ViewsBuilder."""
@@ -61,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         type=Path,
         required=True,
-        help="Existing directory where the timestamped view result file will be written.",
+        help="Existing directory where the view result files will be written.",
     )
     parser.add_argument(
         "-f",
