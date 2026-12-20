@@ -5,8 +5,8 @@
 from pathlib import Path
 
 import pytest
+from gems_craft.model.taxonomy import Taxonomy, TaxonomyCategory, load_taxonomy  # type: ignore
 
-from gems_views_builder import load_taxonomy
 from gems_views_builder.input.taxonomy.taxonomy_tree import TaxonomyTreeNode
 from gems_views_builder.input.taxonomy.taxonomy_utils import (
     collect_enriched_taxon_nodes,
@@ -51,7 +51,7 @@ EXPECTED_NEIGHBORS = {
 }
 
 
-def _categories_by_id(taxonomy):
+def _categories_by_id(taxonomy: Taxonomy) -> dict[str, TaxonomyCategory]:
     return {category.id: category for category in taxonomy.categories}
 
 
