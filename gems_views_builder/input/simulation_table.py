@@ -1,4 +1,4 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 import logging
@@ -12,6 +12,7 @@ import polars as pl
 from gems_views_builder.common import sink_to_parquet
 from gems_views_builder.input.calendar import Calendar
 from gems_views_builder.metric_structure_table import MetricStructureTable
+from gems_views_builder.metric_view import MetricView
 
 # Columns of the SIMULATION_TABLE:
 # block               (str)   – identifies the timeblock in the simulation
@@ -47,25 +48,24 @@ class SimulationTable:
 
 
 @dataclass
-class FilteredSimulationTable:
-    """Lazy representation of a filtered SIMULATION_TABLE parquet file.
+class PersistentSimulationTable(SimulationTable):
+    """Lazy representation of a persistent SIMULATION_TABLE parquet file.
 
     Has all SIMULATION_TABLE columns plus granular_date from the calendar join.
     """
 
     file_path: Path
-    dataframe: pl.LazyFrame
 
     def __del__(self) -> None:
         logging.debug(f"Cleaning filtered simulation table {self.file_path.parent}")
         rmtree(self.file_path.parent, ignore_errors=True)
 
 
-def filter_simulation_table(simulation_table: pl.LazyFrame, calendar: Calendar) -> FilteredSimulationTable:
+def filter_simulation_table(simulation_table: pl.LazyFrame, calendar: Calendar) -> PersistentSimulationTable:
     """Filter simulation tables by calendar, persist result to a private tempdir, and return it."""
     logging.info("Filtering simulation table by calendar")
     intermediates_dir = Path(tempfile.mkdtemp())
-    output_path = intermediates_dir / "simulation_table_filtered.parquet"
+    output_path = intermediates_dir / "filtered_simulation_table.parquet"
     # Time-dependent rows: keep only timesteps present in the calendar.
     time_dep = (
         simulation_table.join(calendar.dataframe, on="absolute_time_index", how="inner")
@@ -82,26 +82,14 @@ def filter_simulation_table(simulation_table: pl.LazyFrame, calendar: Calendar) 
     logging.info(f"Filtered simulation table written to {output_path}")
 
     filtered = pl.scan_parquet(output_path)
-    validate_columns(filtered, output_path.stem, FILTERED_SIMULATION_TABLE_COLUMNS, "FilteredSimulationTable")
-    return FilteredSimulationTable(output_path, filtered)
-
-
-def validate_columns(dataframe: pl.LazyFrame, table_id: str, expected: frozenset[str], label: str) -> None:
-    actual = frozenset(dataframe.collect_schema().names())
-    missing = expected - actual
-    extra = actual - expected
-    errors: list[str] = []
-    if missing:
-        errors.append(f"Missing columns: {missing}")
-    if extra:
-        errors.append(f"Unexpected columns: {extra}")
-    if errors:
-        raise ValueError(f"{label} '{table_id}' has invalid columns: {'; '.join(errors)}")
+    return PersistentSimulationTable(dataframe=filtered, file_path=output_path)
 
 
 def join(
-    metric_structure_table: MetricStructureTable, filtered_simulation_table: FilteredSimulationTable
-) -> pl.LazyFrame:
-    return filtered_simulation_table.dataframe.join(
-        metric_structure_table.dataframe, on=["component", "output"], how="right"
+    metric_structure_table: MetricStructureTable, filtered_simulation_table: PersistentSimulationTable
+) -> MetricView:
+    return MetricView(
+        lazyframe=filtered_simulation_table.dataframe.join(
+            metric_structure_table.dataframe, on=["component", "output"], how="right"
+        )
     )

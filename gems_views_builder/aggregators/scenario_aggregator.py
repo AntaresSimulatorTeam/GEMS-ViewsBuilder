@@ -1,21 +1,13 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 import logging
-import os
-import tempfile
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from enum import Enum
-from pathlib import Path
 
 import polars as pl
 
-from gems_views_builder.common import sink_to_parquet
-from gems_views_builder.input.catalog import Metric
-from gems_views_builder.input.view_config import AggregationPattern
-from gems_views_builder.metric_view import TemporalMetricView
-from gems_views_builder.spatial_filter import SpatialFilter, apply_spatial_filter
+from gems_views_builder.metric_view import MetricView
 
 
 class Operator(Enum):
@@ -34,19 +26,18 @@ AGGREGATION_OPERATORS = [
 ]
 
 
-@dataclass
 class ScenarioOperator(ABC):
     @abstractmethod
-    def run(self, temporal_metric_view: TemporalMetricView) -> pl.LazyFrame:
+    def run(self, metric_view: MetricView) -> MetricView:
         pass
 
 
 class ScenarioAggregation(ScenarioOperator):
-    def run(self, temporal_metric_view: TemporalMetricView) -> pl.LazyFrame:
+    def run(self, metric_view: MetricView) -> MetricView:
         logging.info("Aggregating across scenarios (exp/std/min/max)")
         index_columns = ["metric_id", "metric_location", "breakdown_properties", "view_date"]
-        return (
-            pl.scan_parquet(temporal_metric_view.persistence_path)
+        lazyframe = (
+            metric_view.lazy_data_frame()
             .group_by(index_columns)
             .agg(AGGREGATION_OPERATORS)
             .unpivot(
@@ -55,49 +46,27 @@ class ScenarioAggregation(ScenarioOperator):
                 variable_name="scenario_stat",
                 value_name="metric_value",
             )
-            .with_columns(
-                [
-                    pl.lit(None, dtype=pl.Int64).alias("scenario_id"),
-                    pl.lit(True, dtype=pl.Boolean).alias("scenario_aggregation"),
-                ]
-            )
+        )
+        return MetricView(
+            lazyframe=lazyframe,
+            view_config_id=metric_view.view_config_id,
+            aggregation_pattern_id=metric_view.aggregation_pattern_id,
         )
 
 
-class ScenarioColumnsAddition(ScenarioOperator):
-    def run(self, temporal_metric_view: TemporalMetricView) -> pl.LazyFrame:
+class NullScenarioAggregation(ScenarioOperator):
+    def run(self, metric_view: MetricView) -> MetricView:
         logging.info("Scenario aggregation disabled, preserving per-scenario rows")
-        return pl.scan_parquet(temporal_metric_view.persistence_path).with_columns(
-            [
-                pl.lit(False, dtype=pl.Boolean).alias("scenario_aggregation"),
-                pl.lit(None, dtype=pl.Utf8).alias("scenario_stat"),
-            ]
-        )
-
-
-def make_scenario_operator(scenario_aggregation: bool) -> ScenarioOperator:
-    return ScenarioAggregation() if scenario_aggregation else ScenarioColumnsAddition()
-
-
-class ScenarioAggregator:
-    def __init__(self, aggregation_pattern: AggregationPattern):
-        self.scenario_operator = make_scenario_operator(aggregation_pattern.scenario)
-        self.spatial_filter = SpatialFilter(aggregation_pattern.spatial_filter)
-
-    def run(self, metric_view: TemporalMetricView, metric: Metric) -> TemporalMetricView:
-        try:
-            file_descriptor, tmp_path = tempfile.mkstemp(suffix=".parquet")
-            os.close(file_descriptor)
-
-            view = self.scenario_operator.run(metric_view)
-            view = apply_spatial_filter(view, self.spatial_filter)
-            sink_to_parquet(view, Path(tmp_path))
-            os.replace(src=tmp_path, dst=metric_view.persistence_path)
-        except Exception:
-            os.remove(tmp_path)
-        logg_write(metric, metric_view.persistence_path)
         return metric_view
 
 
-def logg_write(metric: Metric, file_path: Path) -> None:
-    logging.info(f"[{metric.id}] Scenario view written to {file_path}")
+def make_scenario_operator(scenario: bool) -> ScenarioOperator:
+    return ScenarioAggregation() if scenario else NullScenarioAggregation()
+
+
+class ScenarioAggregator:
+    def __init__(self, scenario: bool):
+        self.scenario_operator = make_scenario_operator(scenario)
+
+    def run(self, metric_view: MetricView) -> MetricView:
+        return self.scenario_operator.run(metric_view)

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import polars as pl
 
-from gems_views_builder.input.simulation_table import SIMULATION_TABLE_COLUMNS, SimulationTable, validate_columns
+from gems_views_builder.input.simulation_table import SimulationTable
 
 
 def load_simulation_tables(simulation_tables: list[Path]) -> list[SimulationTable]:
@@ -23,6 +23,5 @@ def load_simulation_table(simulation_table_file: Path) -> SimulationTable:
         dataframe = pl.scan_csv(simulation_table_file)
     else:
         raise ValueError(f"Simulation table file '{simulation_table_file}' is not a parquet or csv file")
-    validate_columns(dataframe, simulation_table_file.stem, SIMULATION_TABLE_COLUMNS, "SimulationTable")
     logging.info(f"Simulation table {simulation_table_file.stem!r} successfully loaded from {simulation_table_file}")
     return SimulationTable(dataframe)

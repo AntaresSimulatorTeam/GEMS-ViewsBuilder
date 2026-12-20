@@ -1,4 +1,4 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 
@@ -16,6 +16,7 @@ from gems_craft.model.parsing import (  # type: ignore
     PortTypeSchema,
     VariableSchema,
 )
+from gems_craft.model.taxonomy import Taxonomy, TaxonomyCategory, TaxonomyItem, load_taxonomy  # type: ignore
 
 from gems_views_builder.input.calendar import Calendar
 from gems_views_builder.input.catalog import (
@@ -31,28 +32,26 @@ from gems_views_builder.input.load import (
     load_catalog,
     load_catalogs,
     load_simulation_table,
-    load_taxonomy,
     load_view_config,
 )
 from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.simulation_table import (
-    FilteredSimulationTable,
+    PersistentSimulationTable,
     SimulationTable,
     filter_simulation_table,
 )
 from gems_views_builder.input.system import System
-from gems_views_builder.input.taxonomy import Taxonomy, TaxonomyCategory, TaxonomyItem
-from gems_views_builder.input.view_building_input_data import ViewBuildingInputData, create_view_building_input
+from gems_views_builder.input.view_building_input import ViewBuildingInput, create_view_building_input
 from gems_views_builder.input.view_config import TimeGranularity, ViewConfig
 from gems_views_builder.metric_structure_table import MetricStructureTable
-from gems_views_builder.metric_view import MetricView, TemporalMetricView
+from gems_views_builder.metric_view import MetricView, PersistentMetricView
 from gems_views_builder.metrics_structure_builder import MetricStructureTableBuilder
 from gems_views_builder.view import ViewBuilder
 
 __all__ = [
     "Calendar",
     "load_calendar",
-    "FilteredSimulationTable",
+    "PersistentSimulationTable",
     "SimulationTable",
     "load_simulation_table",
     "filter_simulation_table",
@@ -60,7 +59,7 @@ __all__ = [
     "load_catalog",
     "load_catalogs",
     "RawInputData",
-    "ViewBuildingInputData",
+    "ViewBuildingInput",
     "create_view_building_input",
     "Metric",
     "PropertySchema",
@@ -88,7 +87,7 @@ __all__ = [
     "MetricStructureTable",
     "MetricStructureTableBuilder",
     "MetricView",
-    "TemporalMetricView",
+    "PersistentMetricView",
     "ViewBuilder",
     "System",
 ]

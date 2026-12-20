@@ -1,4 +1,4 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 from pathlib import Path
@@ -8,11 +8,11 @@ from pytest import approx
 
 from gems_views_builder.aggregators.terms_aggregator import TermsAggregator
 from gems_views_builder.input.catalog import AggregOperatorType, Metric
-from gems_views_builder.input.simulation_table import FilteredSimulationTable, join
+from gems_views_builder.input.simulation_table import PersistentSimulationTable, join
 from gems_views_builder.metric_structure_table import MetricStructureTable
 
 
-def create_filtered_st(values: list[float], tmp_path: Path) -> FilteredSimulationTable:
+def create_filtered_st(values: list[float], tmp_path: Path) -> PersistentSimulationTable:
     n = len(values)
     dataframe = pl.DataFrame(
         {
@@ -27,7 +27,7 @@ def create_filtered_st(values: list[float], tmp_path: Path) -> FilteredSimulatio
             "basis_status": ["B"] * n,
         }
     ).lazy()
-    return FilteredSimulationTable(tmp_path / "dummy.parquet", dataframe)
+    return PersistentSimulationTable(dataframe=dataframe, file_path=tmp_path / "dummy.parquet")
 
 
 def create_metric_structure_table() -> MetricStructureTable:
@@ -58,7 +58,7 @@ def test_terms_aggregation_sum(tmp_path: Path) -> None:
     )
 
     # Assert
-    df = pl.read_parquet(metric_view.persistence_path)
+    df = metric_view.lazy_data_frame().collect()
     assert df.shape[0] == 1
     assert df["granular_metric_value"][0] == approx(5.0)
 
@@ -77,6 +77,6 @@ def test_terms_aggregation_avg(tmp_path: Path) -> None:
     )
 
     # Assert
-    df = pl.read_parquet(metric_view.persistence_path)
+    df = metric_view.lazy_data_frame().collect()
     assert df.shape[0] == 1
     assert df["granular_metric_value"][0] == approx(2.5)

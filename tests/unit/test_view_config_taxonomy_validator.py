@@ -1,11 +1,12 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 from pathlib import Path
 
 import pytest
 
-from gems_views_builder.input.load import load_taxonomy, load_view_config
+from gems_views_builder import load_taxonomy
+from gems_views_builder.input.load import load_view_config
 from gems_views_builder.validation.view_config_taxonomy import ViewConfigTaxonomyValidator
 
 

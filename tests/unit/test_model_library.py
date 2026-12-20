@@ -1,4 +1,4 @@
-# Copyright 2007-2026, RTE (https://www.rte-france.com)
+# Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
 from pathlib import Path
@@ -23,6 +23,10 @@ def _library_path(test_dataset_dir: Path) -> Path:
     pytest.skip("No model library file found (expected library.yml)")
 
 
+def _model_by_id(library: Library, model_id: str) -> ModelSchema | None:
+    return next((model for model in library.models if model.id == model_id), None)
+
+
 def test_model_library_loads(test_dataset_dir: Path) -> None:
     library_path = _library_path(test_dataset_dir)
     library = create_lib_from_yml(load_lib_file(library_path))
@@ -34,7 +38,7 @@ def test_model_library_loads(test_dataset_dir: Path) -> None:
 def test_model_library_models_are_typed(test_dataset_dir: Path) -> None:
     library_path = _library_path(test_dataset_dir)
     library = create_lib_from_yml(load_lib_file(library_path))
-    for model in library.models.values():
+    for model in library.models:
         assert isinstance(model, ModelSchema)
         assert isinstance(model.id, str)
 
@@ -55,26 +59,25 @@ _KNOWN_TAXONOMY_CATEGORIES: dict[str, str] = {
 def test_model_library_taxonomy_categories(test_dataset_dir: Path) -> None:
     library_path = _library_path(test_dataset_dir)
     library = create_lib_from_yml(load_lib_file(library_path))
+    model_ids = {model.id for model in library.models}
     for model_id, expected_category in _KNOWN_TAXONOMY_CATEGORIES.items():
-        if model_id not in library.models:
+        if model_id not in model_ids:
             continue
-        assert library.get_model_taxon(model_id) == expected_category
+        assert library.taxon_by_model[model_id] == expected_category
 
 
-def test_model_library_get_taxonomy_category_unknown_model(test_dataset_dir: Path) -> None:
+def test_model_library_unknown_model_has_no_taxon(test_dataset_dir: Path) -> None:
     library_path = _library_path(test_dataset_dir)
     library = create_lib_from_yml(load_lib_file(library_path))
-    with pytest.raises(ValueError, match="Model unknown_model not found in library"):
-        library.get_model_taxon("unknown_model")
+    assert "unknown_model" not in library.taxon_by_model
 
 
 def test_model_library_full_model_loaded(test_dataset_dir: Path) -> None:
     """Full model definition with parameters, variables, ports is loaded."""
     library_path = _library_path(test_dataset_dir)
     library = create_lib_from_yml(load_lib_file(library_path))
-    try:
-        generator = library.get_model("generator")
-    except ValueError:
+    generator = _model_by_id(library, "generator")
+    if generator is None:
         pytest.skip("No 'generator' model in this dataset's library")
     production_model = generator.id
     assert len(generator.parameters) > 0
