@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from gems_views_builder.input.taxonomy.taxonomy import TaxonomyCategory
+from gems_craft.model.taxonomy import TaxonomyCategory  # type: ignore
 
 
 @dataclass(kw_only=True)

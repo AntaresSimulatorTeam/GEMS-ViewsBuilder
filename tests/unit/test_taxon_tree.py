@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from gems_views_builder.input.taxonomy.taxonomy import load_taxonomy
+from gems_views_builder import load_taxonomy
 from gems_views_builder.input.taxonomy.taxonomy_tree import TaxonomyTreeNode
 from gems_views_builder.input.taxonomy.taxonomy_utils import (
-    collect_nodes,
+    collect_enriched_taxon_nodes,
     enrich_tree,
     make_neighbors,
     make_taxonomy_tree,
@@ -51,6 +51,10 @@ EXPECTED_NEIGHBORS = {
 }
 
 
+def _categories_by_id(taxonomy):
+    return {category.id: category for category in taxonomy.categories}
+
+
 def test_make_neighbors(tmp_path: Path) -> None:
     # Arrange
     (tmp_path / "taxonomy.yml").write_text(TAXONOMY)
@@ -77,6 +81,7 @@ def test_make_taxonomy_tree(tmp_path: Path) -> None:
     # Arrange
     (tmp_path / "taxonomy.yml").write_text(TAXONOMY)
     taxonomy = load_taxonomy(tmp_path / "taxonomy.yml")
+    categories = _categories_by_id(taxonomy)
 
     # Act
     taxonomy_tree = make_taxonomy_tree(taxonomy)
@@ -86,14 +91,14 @@ def test_make_taxonomy_tree(tmp_path: Path) -> None:
     assert taxonomy_tree.root.children == {
         "energy": TaxonomyTreeNode(
             id="energy",
-            category=taxonomy.categories["energy"],
+            category=categories["energy"],
             children={
-                "production": TaxonomyTreeNode(id="production", category=taxonomy.categories["production"]),
-                "consumption": TaxonomyTreeNode(id="consumption", category=taxonomy.categories["consumption"]),
+                "production": TaxonomyTreeNode(id="production", category=categories["production"]),
+                "consumption": TaxonomyTreeNode(id="consumption", category=categories["consumption"]),
             },
             descendants={"production", "consumption"},
         ),
-        "balance": TaxonomyTreeNode(id="balance", category=taxonomy.categories["balance"]),
+        "balance": TaxonomyTreeNode(id="balance", category=categories["balance"]),
     }
     assert taxonomy_tree.root.children["energy"].children["production"].children == {}
     assert taxonomy_tree.root.children["energy"].children["consumption"].children == {}
@@ -125,7 +130,7 @@ def test_collect_nodes(tmp_path: Path) -> None:
 
     # Act
     nodes: dict[str, TaxonomyTreeNode] = {}
-    collect_nodes(taxonomy_tree.root, nodes)
+    collect_enriched_taxon_nodes(taxonomy_tree.root, nodes)
     node_ids = [node.id for node in nodes.values()]
     expected_node_ids = ["energy", "production", "consumption", "balance"]
 
