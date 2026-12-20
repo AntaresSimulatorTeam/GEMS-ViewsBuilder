@@ -79,4 +79,3 @@ class ViewConfig:
 def populate_view_configs_with_metrics(view_configs: list[ViewConfig], catalogs: list[Catalog]) -> None:
     for view_config in view_configs:
         view_config.populate_with_metrics(catalogs)
-
