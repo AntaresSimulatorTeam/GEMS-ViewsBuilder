@@ -20,19 +20,6 @@ def get_model_by_id(library: Library, model_id: str) -> ModelSchema | None:
     return next((model for model in library.models if model.id == model_id), None)
 
 
-# Known model id -> taxonomy category for datasets that include that model.
-KNOWN_TAXONOMY_CATEGORIES: dict[str, str] = {
-    "area": "balance",
-    "bus": "balance",
-    "generator": "production",
-    "generator_basic": "production",
-    "load": "consumption",
-    "store": "storage",
-    "link": "link",
-    "storage_unit": "storage",
-}
-
-
 def test_load_model_library_taxonomy_categories(test_dataset_dir: Path) -> None:
     library_path = test_dataset_dir / "libraries" / "library.yml"
     library = create_lib_from_yml(load_lib_file(library_path))
