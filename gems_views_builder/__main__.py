@@ -48,8 +48,8 @@ def run_view_building_process(raw_input_data: RawInputData, view_sinker: ViewSin
     components_by_taxon = build_components_by_taxon(raw_input_data)
 
     supply_components_with_locations(components_by_taxon, raw_input_data.view_configs)
-    ms_tables_by_view_config = build_metric_structure_tables(raw_input_data.view_configs, components_by_taxon)
-    pair_lookup_rows = get_pair_lookup_rows(ms_tables_by_view_config)
+    metric_structure_tables = build_metric_structure_tables(raw_input_data.view_configs, components_by_taxon)
+    pair_lookup_rows = get_pair_lookup_rows(metric_structure_tables)
     pair_lookup_table = PersistentPairLookupTable(pair_lookup_rows)
 
     filtered_simulation_table = make_filtered_simulation_table(raw_input_data, pair_lookup_table.dataframe)
@@ -57,7 +57,7 @@ def run_view_building_process(raw_input_data: RawInputData, view_sinker: ViewSin
 
     for view_config in raw_input_data.view_configs:
         view_building_input = create_view_building_input(
-            simulation_table_chunks, view_config, ms_tables_by_view_config[view_config.id]
+            simulation_table_chunks, view_config, metric_structure_tables[view_config.id]
         )
         metric_views = ViewBuilder(view_building_input).build()
         accumulate_on_disk(metric_views, view_sinker)
