@@ -92,7 +92,7 @@ def test_breakdown_format_single_key(fb_view_result: pl.DataFrame) -> None:
     """
     rows = _at(fb_view_result, "PRODUCTION_BY_TECH")
     assert rows.height > 0
-    bds = rows["breakdown_properties"].unique().to_list()
+    bds = rows["breakdown_properties"].to_list()
     assert {"technology": "nuclear"} in bds
     assert {"technology": "gas"} in bds
 
