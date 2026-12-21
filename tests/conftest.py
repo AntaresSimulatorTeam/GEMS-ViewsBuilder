@@ -5,13 +5,11 @@ from argparse import Namespace
 from pathlib import Path
 from typing import cast
 
-import polars as pl
 import pytest
 
 from gems_views_builder.common import configure_logging
 from gems_views_builder.input_paths import InputPaths
 from gems_views_builder.validation.input_paths_validator import InputPathsValidator
-from gems_views_builder.view.view_sinker import map_to_json
 
 RESOURCES_TEST_FILES_ROOT = Path(__file__).resolve().parent.parent / "resources"
 TEST_INPUTS_PATH = RESOURCES_TEST_FILES_ROOT / "tests_inputs"
@@ -43,11 +41,6 @@ def paths_from_dataset(dataset_dir: Path) -> InputPaths:
             simulation_tables=str(dataset_dir / "simulation_table*.parquet"),
         )
     )
-
-
-def with_breakdown_as_json(df: pl.DataFrame) -> pl.DataFrame:
-    """Replace the ``breakdown_properties`` Map column by its JSON encoding, for readable assertions."""
-    return df.with_columns(map_to_json("breakdown_properties"))
 
 
 def _dataset_dirs(test_inputs_path: Path) -> list[str]:
