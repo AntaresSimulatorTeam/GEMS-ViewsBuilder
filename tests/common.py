@@ -21,5 +21,5 @@ def make_simulation_table_row(**overrides: object) -> dict[str, object]:
     return {**SIMULATION_TABLE_ROW, **overrides}
 
 
-def breakdown_equals(value: Mapping[str, str | None]) -> pl.Expr:
+def breakdown_filter_expression(value: Mapping[str, str | None]) -> pl.Expr:
     return pl.col("breakdown_properties") == pl.lit(dict(value), dtype=pl.Map(pl.String, pl.String))

@@ -36,7 +36,7 @@ from gems_views_builder.input.system import load_system
 from gems_views_builder.input.view_config import load_view_config
 from gems_views_builder.multiple_files_collector import collect_yml_from_dir
 from gems_views_builder.view import ParquetViewSinker
-from tests.common import breakdown_equals
+from tests.common import breakdown_filter_expression
 from tests.conftest import paths_from_dataset
 
 # Same (technology, company) as filtering_and_breakdown, but YAML property order differs per component.
@@ -104,7 +104,8 @@ def test_same_breakdown_group_sums_all_matching_generators(property_order_worksp
 
     got = (
         view.filter(
-            (pl.col("metric_id") == "PRODUCTION_BY_TECH_AND_COMPANY") & breakdown_equals(GAS_RHONEPOWER_BREAKDOWN)
+            (pl.col("metric_id") == "PRODUCTION_BY_TECH_AND_COMPANY")
+            & breakdown_filter_expression(GAS_RHONEPOWER_BREAKDOWN)
         )
         .group_by("scenario_id")
         .agg(pl.col("metric_value").sum().alias("view_total"))

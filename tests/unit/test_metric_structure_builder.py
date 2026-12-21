@@ -107,7 +107,7 @@ def test_format_breakdown_properties_missing_keys_are_none() -> None:
         PropertySchema(key="technology"),
     ]
     component = make_component({"company": "rhonepower"})
-    # Compare items to also check the catalog breakdown order is kept.
+
     assert list(component.format_breakdown_properties(breakdown).items()) == [
         ("country", None),
         ("company", "rhonepower"),

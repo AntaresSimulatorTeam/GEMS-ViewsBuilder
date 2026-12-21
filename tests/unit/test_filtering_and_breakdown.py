@@ -15,7 +15,7 @@ import pytest
 
 from gems_views_builder.__main__ import run_view_building_process
 from gems_views_builder.view import ParquetViewSinker
-from tests.common import breakdown_equals
+from tests.common import breakdown_filter_expression
 from tests.conftest import paths_from_dataset
 
 # Generator instances in ``filtering_and_breakdown/system.yml`` (technology, company).
@@ -51,7 +51,7 @@ def _view_generation_total_by_scenario(
 ) -> pl.DataFrame:
     df = _at(view, metric_id)
     if breakdown_properties is not None:
-        df = df.filter(breakdown_equals(breakdown_properties))
+        df = df.filter(breakdown_filter_expression(breakdown_properties))
     return df.group_by("scenario_id").agg(pl.col("metric_value").sum().alias("view_total")).sort("scenario_id")
 
 
@@ -117,7 +117,7 @@ def test_filter_nuclear_production_is_subset_of_by_tech(fb_view_result: pl.DataF
     )
     by_tech_nuclear = (
         _at(fb_view_result, "PRODUCTION_BY_TECH")
-        .filter(breakdown_equals({"technology": "nuclear"}))
+        .filter(breakdown_filter_expression({"technology": "nuclear"}))
         .select(["metric_location", "view_date", "scenario_id", "metric_value"])
     )
     assert nuclear.sort(nuclear.columns).to_dicts() == by_tech_nuclear.sort(by_tech_nuclear.columns).to_dicts()
@@ -216,7 +216,8 @@ def test_single_generator_slice_matches_component_simulation_sum(
     got = (
         _at(view, "PRODUCTION_BY_TECH_AND_COMPANY")
         .filter(
-            breakdown_equals({"technology": "nuclear", "company": "rhonepower"}) & (pl.col("scenario_id") == scenario)
+            breakdown_filter_expression({"technology": "nuclear", "company": "rhonepower"})
+            & (pl.col("scenario_id") == scenario)
         )
         .select(pl.col("metric_value").sum())
         .item()
