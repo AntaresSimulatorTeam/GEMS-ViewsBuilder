@@ -111,6 +111,14 @@ def supply_components_with_locations(
     components_by_taxon: dict[str, list[Component]],
     view_configs: list[ViewConfig],
 ) -> None:
+    for view_config in view_configs:
+        supply_components_with_locations_for_view_config(components_by_taxon, view_config)
+
+
+def supply_components_with_locations_for_view_config(
+    components_by_taxon: dict[str, list[Component]],
+    view_config: ViewConfig,
+) -> None:
     """Precompute each component's metric locations from catalog terms.
 
     Must run after:
@@ -129,22 +137,21 @@ def supply_components_with_locations(
     Later read via ``Component.is_located_at`` / ``Component.location``, which look up
     ``(location_port, location_taxonomy_category)`` in ``Component.locations``.
     """
-    for view_config in view_configs:
-        for metric in view_config.metrics:
-            for term in metric.terms:
-                for c in components_by_taxon[term.taxonomy_category]:
-                    location_key = (term.location_port, view_config.location_taxonomy_category)
-                    if location_key in c.locations:
-                        continue
-                    if term.location_port is None:
-                        if term.taxonomy_category != view_config.location_taxonomy_category:
-                            raise ValueError(
-                                f"Component {c.id!r} has taxonomy category {c.taxonomy_category!r}, "
-                                f"expected {view_config.location_taxonomy_category!r}"
-                            )
-                        c.locations[location_key] = c
-                    else:
-                        supply_component_with_location(c, term.location_port, view_config.location_taxonomy_category)
+    for metric in view_config.metrics:
+        for term in metric.terms:
+            for c in components_by_taxon[term.taxonomy_category]:
+                location_key = (term.location_port, view_config.location_taxonomy_category)
+                if location_key in c.locations:
+                    continue
+                if term.location_port is None:
+                    if term.taxonomy_category != view_config.location_taxonomy_category:
+                        raise ValueError(
+                            f"Component {c.id!r} has taxonomy category {c.taxonomy_category!r}, "
+                            f"expected {view_config.location_taxonomy_category!r}"
+                        )
+                    c.locations[location_key] = c
+                else:
+                    supply_component_with_location(c, term.location_port, view_config.location_taxonomy_category)
 
 
 def supply_component_with_location(component: Component, location_port: str, location_taxonomy_category: str) -> None:
