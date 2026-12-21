@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import shutil
-from collections.abc import Mapping
 from numbers import Real
 from pathlib import Path
 
@@ -45,10 +44,6 @@ GAS_RHONEPOWER_BREAKDOWN = {"technology": "gas", "company": "rhonepower"}
 MISSING_COUNTRY_TECH_BREAKDOWN = {"country": None, "company": "rhonepower", "technology": None}
 
 
-def get_breakdown_items(value: Mapping[str, str | None]) -> tuple[tuple[str, str | None], ...]:
-    return tuple(value.items())
-
-
 @pytest.fixture()
 def property_order_workspace(test_files_root: Path, tmp_path: Path) -> tuple[Path, pl.DataFrame]:
     src = test_files_root / "filtering_and_breakdown_property_order"
@@ -85,8 +80,7 @@ def test_generators_with_same_properties_share_one_breakdown_key(
         & (pl.col("breakdown_properties").map.get("company") == "rhonepower")
     )
     assert gas_rhonepower_rows.height > 0
-    breakdown_values = {get_breakdown_items(value) for value in gas_rhonepower_rows["breakdown_properties"].to_list()}
-    assert breakdown_values == {get_breakdown_items(GAS_RHONEPOWER_BREAKDOWN)}
+    assert gas_rhonepower_rows["breakdown_properties"].unique().to_list() == [GAS_RHONEPOWER_BREAKDOWN]
 
 
 def test_same_breakdown_group_sums_all_matching_generators(property_order_workspace: tuple[Path, pl.DataFrame]) -> None:
@@ -143,14 +137,12 @@ def test_breakdown_missing_property_keys_are_null(test_files_root: Path) -> None
     df = table.dataframe.collect()
     partial = df.filter(pl.col("component") == "gen_company_only")
     assert partial.height == 1
-    assert get_breakdown_items(partial["breakdown_properties"][0]) == get_breakdown_items(
-        MISSING_COUNTRY_TECH_BREAKDOWN
-    )
+    assert partial["breakdown_properties"][0] == MISSING_COUNTRY_TECH_BREAKDOWN
 
     gas_1 = df.filter(pl.col("component") == "gas_1")
     assert gas_1.height == 1
-    assert get_breakdown_items(gas_1["breakdown_properties"][0]) == (
-        ("country", None),
-        ("company", "rhonepower"),
-        ("technology", "gas"),
-    )
+    assert gas_1["breakdown_properties"][0] == {
+        "country": None,
+        "company": "rhonepower",
+        "technology": "gas",
+    }
