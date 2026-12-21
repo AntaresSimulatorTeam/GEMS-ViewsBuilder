@@ -88,18 +88,14 @@ def load_simulation_table(simulation_table_file: Path) -> SimulationTable:
     return SimulationTable(dataframe)
 
 
-def filter_simulation_table(
-    simulation_table: pl.LazyFrame, calendar: Calendar, pair_lookup_table: pl.LazyFrame
-) -> pl.LazyFrame:
+def filter_simulation_table(simulation_table: pl.LazyFrame, pair_lookup_table: pl.LazyFrame) -> pl.LazyFrame:
     """Reduce the simulation table to the rows the views need.
 
-    1. Keep only (component, output) pairs present in the pair lookup table(pairs used over view config metrics), then drop
-       those string columns. Later joins use pair_id, and joining on an integer is much
-       faster than joining on a string.
-    2. Keep only timesteps present in the calendar.
+    Keep only (component, output) pairs present in the pair lookup table(pairs used over view config metrics), then drop
+    those string columns. Later joins use pair_id, and joining on an integer is much
+    faster than joining on a string.
     """
-    needed_pairs = select_needed_pairs(simulation_table, pair_lookup_table)
-    return attach_granular_dates(needed_pairs, calendar)
+    return simulation_table.join(pair_lookup_table, on=["component", "output"], how="inner").drop("component", "output")
 
 
 def join(
@@ -121,14 +117,6 @@ def join(
         )
         simulation_table = pl.LazyFrame(schema=FILTERED_SIMULATION_TABLE_SCHEMA)
     return MetricView(lazyframe=simulation_table.join(metric_structure_table.dataframe, on="pair_id", how="right"))
-
-
-def select_needed_pairs(simulation_table: pl.LazyFrame, pair_lookup_table: pl.LazyFrame) -> pl.LazyFrame:
-    """
-    After this join, the simulation table has only the pairs used by the metric structure table.
-    Component and output columns are dropped because metric structure table has it.
-    """
-    return simulation_table.join(pair_lookup_table, on=["component", "output"], how="inner").drop("component", "output")
 
 
 def attach_granular_dates(simulation_table: pl.LazyFrame, calendar: Calendar) -> pl.LazyFrame:

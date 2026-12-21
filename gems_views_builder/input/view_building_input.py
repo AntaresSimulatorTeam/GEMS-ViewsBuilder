@@ -10,6 +10,7 @@ from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.simulation_table import (
     PersistentSimulationTable,
     SimulationTable,
+    attach_granular_dates,
     filter_simulation_table,
 )
 from gems_views_builder.input.view_config import ViewConfig
@@ -28,7 +29,8 @@ class ViewBuildingInput:
 
 def make_filtered_simulation_table(raw_input_data: RawInputData, pair_lookup_table: pl.LazyFrame) -> pl.LazyFrame:
     concatenated_st = concat_simulation_tables(raw_input_data.simulation_tables)
-    return filter_simulation_table(concatenated_st, raw_input_data.calendar, pair_lookup_table)
+    filtered_st = filter_simulation_table(concatenated_st, pair_lookup_table)
+    return attach_granular_dates(filtered_st, raw_input_data.calendar)
 
 
 def create_view_building_input(
