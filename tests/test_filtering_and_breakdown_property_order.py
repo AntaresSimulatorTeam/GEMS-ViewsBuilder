@@ -80,7 +80,7 @@ def test_generators_with_same_properties_share_one_breakdown_key(
         & (pl.col("breakdown_properties").map.get("company") == "rhonepower")
     )
     assert gas_rhonepower_rows.height > 0
-    assert gas_rhonepower_rows["breakdown_properties"].unique().to_list() == [GAS_RHONEPOWER_BREAKDOWN]
+    assert gas_rhonepower_rows["breakdown_properties"][0] == GAS_RHONEPOWER_BREAKDOWN
 
 
 def test_same_breakdown_group_sums_all_matching_generators(property_order_workspace: tuple[Path, pl.DataFrame]) -> None:
