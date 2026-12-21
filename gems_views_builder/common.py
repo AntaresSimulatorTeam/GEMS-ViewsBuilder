@@ -24,13 +24,12 @@ def murmur_hash(component: str, output: str) -> int:
     Chance of at least one collision among n distinct pairs is about n(n-1)/2^65,
     or 100 * n(n-1)/2^65 percent.
     It grows with the square of n:
-    1000 ~ 2.7e-12%,
-    10 000 ~ 2.7e-10%,
-    20 000 ~ 1.1e-9%,
-    50 000 ~ 6.8e-9%,
-    100 000 ~ 2.7e-8%,
-    1 000 000 ~ 2.7e-6%.
-    Important this computation is based on TYND2040 input data.
+    1000 ~ 2.7e-14,
+    10 000 ~ 2.7e-12,
+    20 000 ~ 1.1e-11,
+    50 000 ~ 6.8e-11,
+    100 000 ~ 2.7e-10,
+    1 000 000 ~ 2.7e-8.
     """
     return mmh3.hash64(f"{component}\x1f{output}", signed=True)[0]  # 64bit
 
