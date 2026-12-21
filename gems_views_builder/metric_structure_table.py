@@ -34,6 +34,7 @@ class MetricStructureTable:
     # # One edge case here is that directories never be cleaned up, only will be cleaned while calling destructor
     def __init__(self, rows: list[dict[str, object]], metric_id: str) -> None:
         self._tmp_root = Path(tempfile.mkdtemp())
+        self.metric_id = metric_id
         logging.info(f"[{metric_id}] Metric structure table has {len(rows)} rows")
 
         self.rows = pl.DataFrame(rows, schema=METRIC_STRUCTURE_TABLE_SCHEMA)
@@ -65,13 +66,25 @@ class MetricStructureTable:
         shutil.rmtree(self._tmp_root, ignore_errors=True)
 
 
-def get_pair_lookup_rows(ms_tables_by_view_config: dict[str, dict[str, MetricStructureTable]]) -> pl.LazyFrame:
+def get_pair_lookup_rows(
+    metric_structure_tables_by_view_config: dict[str, dict[str, MetricStructureTable]],
+) -> pl.LazyFrame:
     """Merge distinct pair-lookup rows across MSTs (dedupe by pair_id, no re-hash)."""
-    frames = [
-        ms_table.get_unique_pair_lookup_rows()
-        for ms_tables_by_metric in ms_tables_by_view_config.values()
-        for ms_table in ms_tables_by_metric.values()
-    ]
+    frames = []
+    for metric_structure_tables_by_metric in metric_structure_tables_by_view_config.values():
+        for metric_structure_table in metric_structure_tables_by_metric.values():
+            frame = metric_structure_table.get_unique_pair_lookup_rows()
+            if frame.limit(1).collect().is_empty():
+                logging.warning(
+                    f"Metric structure table for metric={metric_structure_table.metric_id} has no (component, output) pairs"
+                )
+                continue
+            frames.append(frame)
+
     if not frames:
-        raise ValueError("No metric structure tables provided")
+        raise Warning(
+            "Every metric structure table is empty. "
+            "At least one metric structure table must contain a (component, output) pair."
+        )
+
     return pl.concat(frames).unique(subset=["pair_id"])
