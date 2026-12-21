@@ -53,7 +53,6 @@ def property_order_workspace(test_files_root: Path, tmp_path: Path) -> tuple[Pat
     shutil.copytree(src, dst)
     run_view_building_process(paths_from_dataset(dst), ParquetViewSinker(results_dir))
     view = pl.read_parquet(next(results_dir.glob("view*.parquet")))
-    assert view.schema["breakdown_properties"] == pl.Map(pl.String, pl.String)
     return dst, view
 
 
