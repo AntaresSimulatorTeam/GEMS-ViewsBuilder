@@ -7,7 +7,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from gems_views_builder.__main__ import run_view_building_process
+from gems_views_builder.__main__ import load_and_validate_input_data, run_view_building_process
 from gems_views_builder.input.view_config import TimeGranularity, load_view_config
 from gems_views_builder.view import ParquetViewSinker
 from tests.conftest import paths_from_dataset
@@ -55,7 +55,8 @@ def test_yaml_time_aggregation_drives_full_pipeline(
     results_dir = create_results_dir(tmp_path)
 
     # Act
-    run_view_building_process(paths_from_dataset(dataset_dir), ParquetViewSinker(results_dir))
+    raw_input_data = load_and_validate_input_data(paths_from_dataset(dataset_dir))
+    run_view_building_process(raw_input_data, ParquetViewSinker(results_dir))
 
     # Assert
     view = fetch_view(results_dir)

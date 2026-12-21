@@ -43,8 +43,7 @@ def build_components_by_taxon(raw_input_data: RawInputData) -> dict[str, list[Co
     return group_components_by_taxon(components)
 
 
-def run_view_building_process(input_paths: InputPaths, view_sinker: ViewSinker) -> None:
-    raw_input_data = load_and_validate_input_data(input_paths)
+def run_view_building_process(raw_input_data: RawInputData, view_sinker: ViewSinker) -> None:
     populate_view_configs_with_metrics(raw_input_data.view_configs, raw_input_data.catalogs)
     components_by_taxon = build_components_by_taxon(raw_input_data)
 
@@ -80,7 +79,8 @@ def main(argv: list[str] | None = None) -> None:
         input_paths = InputPaths(args)
         InputPathsValidator(input_paths).validate()
         view_sinker = ViewSinkerFactory(args.output_dir, args.output_format).make()
-        run_view_building_process(input_paths, view_sinker)
+        raw_input_data = load_and_validate_input_data(input_paths)
+        run_view_building_process(raw_input_data, view_sinker)
     except Exception as e:
         raise ValueError(f"View building failed: {e}") from e
 
