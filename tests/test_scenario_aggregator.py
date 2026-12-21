@@ -40,18 +40,18 @@ def make_metric_view(tmp_path: Path, location_values: list[tuple[str, float]]) -
         {
             "metric_id": ["M"] * n,
             "metric_location": [location for location, _ in location_values],
-            "breakdown_properties": [""] * n,
+            "breakdown_properties": [{}] * n,
             "view_date": [datetime(2026, 1, 1)] * n,
             "scenario_id": list(range(n)),
             "metric_value": [value for _, value in location_values],
         },
         schema={
-            "metric_id": pl.Utf8,
-            "metric_location": pl.Utf8,
-            "breakdown_properties": pl.Utf8,
-            "view_date": pl.Datetime,
-            "scenario_id": pl.Int64,
-            "metric_value": pl.Float64,
+            "metric_id": pl.String(),
+            "metric_location": pl.String(),
+            "breakdown_properties": pl.Map(pl.String, pl.String),
+            "view_date": pl.Datetime(),
+            "scenario_id": pl.Int64(),
+            "metric_value": pl.Float64(),
         },
     )
     save_path = tmp_path / "temporal.parquet"

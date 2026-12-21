@@ -3,6 +3,7 @@
 
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from gems_views_builder.view import CsvViewSinker, ParquetViewSinker, ViewSinker, ViewSinkerFactory
@@ -23,3 +24,36 @@ def test_view_sinker_factory(tmp_path: Path, output_format: str, expected_type: 
 def test_view_sinker_factory_invalid_format(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Invalid output format"):
         ViewSinkerFactory(tmp_path, "xml").make()
+
+
+def make_breakdown_frame() -> pl.LazyFrame:
+    return pl.DataFrame(
+        {
+            "metric_id": ["M", "M", "M", "M"],
+            "breakdown_properties": pl.Series(
+                [{"technology": "gas", "company": None}, {}, None, {"name": 'a"b\\c'}],
+                dtype=pl.Map(pl.String, pl.String),
+            ),
+        }
+    ).lazy()
+
+
+def test_csv_view_sinker_writes_breakdown_properties_as_json(tmp_path: Path) -> None:
+    # Act
+    view = CsvViewSinker(tmp_path).sink(make_breakdown_frame(), "view")
+
+    # Assert: entry order kept, missing value -> null, quotes and backslashes escaped
+    assert view.dataframe.collect()["breakdown_properties"].to_list() == [
+        '{"technology":"gas","company":null}',
+        "{}",
+        None,
+        '{"name":"a\\"b\\\\c"}',
+    ]
+
+
+def test_parquet_view_sinker_keeps_breakdown_properties_as_map(tmp_path: Path) -> None:
+    # Act
+    view = ParquetViewSinker(tmp_path).sink(make_breakdown_frame(), "view")
+
+    # Assert
+    assert view.dataframe.collect_schema()["breakdown_properties"] == pl.Map(pl.String, pl.String)

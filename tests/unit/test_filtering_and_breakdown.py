@@ -15,7 +15,7 @@ import pytest
 
 from gems_views_builder.__main__ import run_view_building_process
 from gems_views_builder.view import ParquetViewSinker
-from tests.conftest import paths_from_dataset
+from tests.conftest import paths_from_dataset, with_breakdown_as_json
 
 # Generator instances in ``filtering_and_breakdown/system.yml`` (technology, company).
 _FILTERING_AND_BREAKDOWN_GEN_META: dict[str, tuple[str, str]] = {
@@ -38,7 +38,7 @@ def filtering_and_breakdown_workspace(test_files_root: Path, tmp_path: Path) -> 
     shutil.copytree(src, dst)
     run_view_building_process(paths_from_dataset(dst), ParquetViewSinker(results_dir))
     view = pl.read_parquet(next(results_dir.glob("view*.parquet")))
-    return dst, view
+    return dst, with_breakdown_as_json(view)
 
 
 @pytest.fixture()
@@ -97,8 +97,8 @@ def test_breakdown_format_single_key(fb_view_result: pl.DataFrame) -> None:
     rows = _at(fb_view_result, "PRODUCTION_BY_TECH")
     assert rows.height > 0
     bds = set(rows["breakdown_properties"].unique().to_list())
-    assert "{(technology,nuclear)}" in bds
-    assert "{(technology,gas)}" in bds
+    assert '{"technology":"nuclear"}' in bds
+    assert '{"technology":"gas"}' in bds
 
 
 def test_breakdown_format_multi_key(fb_view_result: pl.DataFrame) -> None:
@@ -106,22 +106,22 @@ def test_breakdown_format_multi_key(fb_view_result: pl.DataFrame) -> None:
     assert rows.height > 0
     bds = set(rows["breakdown_properties"].unique().to_list())
     # Expected combinations in the dataset
-    assert "{(technology,nuclear),(company,rhonepower)}" in bds
-    assert "{(technology,nuclear),(company,britishnuke)}" in bds
-    assert "{(technology,gas),(company,rhonepower)}" in bds
+    assert '{"technology":"nuclear","company":"rhonepower"}' in bds
+    assert '{"technology":"nuclear","company":"britishnuke"}' in bds
+    assert '{"technology":"gas","company":"rhonepower"}' in bds
 
 
 def test_filter_nuclear_production_is_subset_of_by_tech(fb_view_result: pl.DataFrame) -> None:
     """
     NUCLEAR_PRODUCTION is filtered (technology=nuclear), so it must equal the
-    PRODUCTION_BY_TECH slice at breakdown {(technology,nuclear)}.
+    PRODUCTION_BY_TECH slice at breakdown {"technology": "nuclear"}.
     """
     nuclear = _at(fb_view_result, "NUCLEAR_PRODUCTION").select(
         ["metric_location", "view_date", "scenario_id", "metric_value"]
     )
     by_tech_nuclear = (
         _at(fb_view_result, "PRODUCTION_BY_TECH")
-        .filter(pl.col("breakdown_properties") == "{(technology,nuclear)}")
+        .filter(pl.col("breakdown_properties") == '{"technology":"nuclear"}')
         .select(["metric_location", "view_date", "scenario_id", "metric_value"])
     )
     assert nuclear.sort(nuclear.columns).to_dicts() == by_tech_nuclear.sort(by_tech_nuclear.columns).to_dicts()
@@ -158,7 +158,7 @@ def test_production_by_technology_matches_simulation(
     dataset_dir, view = filtering_and_breakdown_workspace
     sim = pl.read_parquet(next(dataset_dir.glob("simulation_table.parquet")))
 
-    for tech, bd in (("nuclear", "{(technology,nuclear)}"), ("gas", "{(technology,gas)}")):
+    for tech, bd in (("nuclear", '{"technology":"nuclear"}'), ("gas", '{"technology":"gas"}')):
         got = _view_generation_total_by_scenario(view, "PRODUCTION_BY_TECH", breakdown_properties=bd)
         exp = _expected_generation_total_by_scenario(sim, technology=tech)
         _assert_totals_close(got, exp, msg=f"PRODUCTION_BY_TECH {tech}")
@@ -172,8 +172,8 @@ def test_production_by_company_matches_simulation(
     sim = pl.read_parquet(next(dataset_dir.glob("simulation_table.parquet")))
 
     for company, bd in (
-        ("rhonepower", "{(company,rhonepower)}"),
-        ("britishnuke", "{(company,britishnuke)}"),
+        ("rhonepower", '{"company":"rhonepower"}'),
+        ("britishnuke", '{"company":"britishnuke"}'),
     ):
         got = _view_generation_total_by_scenario(view, "PRODUCTION_BY_COMPANY", breakdown_properties=bd)
         exp = _expected_generation_total_by_scenario(sim, company=company)
@@ -191,9 +191,9 @@ def test_production_by_technology_and_company_matches_simulation(
     sim = pl.read_parquet(next(dataset_dir.glob("simulation_table.parquet")))
 
     cases: tuple[tuple[str, str, str], ...] = (
-        ("nuclear", "rhonepower", "{(technology,nuclear),(company,rhonepower)}"),
-        ("nuclear", "britishnuke", "{(technology,nuclear),(company,britishnuke)}"),
-        ("gas", "rhonepower", "{(technology,gas),(company,rhonepower)}"),
+        ("nuclear", "rhonepower", '{"technology":"nuclear","company":"rhonepower"}'),
+        ("nuclear", "britishnuke", '{"technology":"nuclear","company":"britishnuke"}'),
+        ("gas", "rhonepower", '{"technology":"gas","company":"rhonepower"}'),
     )
     for technology, company, bd in cases:
         got = _view_generation_total_by_scenario(view, "PRODUCTION_BY_TECH_AND_COMPANY", breakdown_properties=bd)
@@ -220,7 +220,7 @@ def test_single_generator_slice_matches_component_simulation_sum(
     got = (
         _at(view, "PRODUCTION_BY_TECH_AND_COMPANY")
         .filter(
-            (pl.col("breakdown_properties") == "{(technology,nuclear),(company,rhonepower)}")
+            (pl.col("breakdown_properties") == '{"technology":"nuclear","company":"rhonepower"}')
             & (pl.col("scenario_id") == scenario)
         )
         .select(pl.col("metric_value").sum())

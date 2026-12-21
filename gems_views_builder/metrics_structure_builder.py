@@ -29,7 +29,7 @@ class MetricStructureTableBuilder:
                         self.view_config.extra_locations
                     )
                     breakdown_prop = c.format_breakdown_properties(metric.breakdown)
-                    rows.extend(make_row(metric, term, c, location, breakdown_prop) for location in locations)
+                    rows.extend(make_row(metric.id, term, c, location, breakdown_prop) for location in locations)
         return MetricStructureTable(rows, metric.id)
 
 
@@ -39,9 +39,11 @@ def log_term_processing(metric: Metric, term: Term) -> None:
     )
 
 
-def make_row(metric: Metric, term: Term, c: Component, location: str, breakdown_prop: str) -> dict[str, object]:
+def make_row(
+    metric_id: str, term: Term, c: Component, location: str, breakdown_prop: dict[str, str | None]
+) -> dict[str, object]:
     return {
-        "metric_id": metric.id,
+        "metric_id": metric_id,
         "component": c.id,
         "metric_location": location,
         "breakdown_properties": breakdown_prop,

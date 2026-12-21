@@ -35,12 +35,12 @@ from gems_views_builder.input.system import load_system
 from gems_views_builder.input.view_config import load_view_config
 from gems_views_builder.multiple_files_collector import collect_yml_from_dir
 from gems_views_builder.view import ParquetViewSinker
-from tests.conftest import paths_from_dataset
+from tests.conftest import paths_from_dataset, with_breakdown_as_json
 
 # Same (technology, company) as filtering_and_breakdown, but YAML property order differs per component.
 _GAS_RHONEPOWER_GENERATORS = ("gas_1", "gas_2")
-_GAS_RHONEPOWER_BREAKDOWN = "{(technology,gas),(company,rhonepower)}"
-_MISSING_COUNTRY_TECH_BREAKDOWN = "{(country,None),(company,rhonepower),(technology,None)}"
+_GAS_RHONEPOWER_BREAKDOWN = '{"technology":"gas","company":"rhonepower"}'
+_MISSING_COUNTRY_TECH_BREAKDOWN = '{"country":null,"company":"rhonepower","technology":null}'
 
 
 @pytest.fixture()
@@ -52,7 +52,8 @@ def property_order_workspace(test_files_root: Path, tmp_path: Path) -> tuple[Pat
     shutil.copytree(src, dst)
     run_view_building_process(paths_from_dataset(dst), ParquetViewSinker(results_dir))
     view = pl.read_parquet(next(results_dir.glob("view*.parquet")))
-    return dst, view
+    assert view.schema["breakdown_properties"] == pl.Map(pl.String, pl.String)
+    return dst, with_breakdown_as_json(view)
 
 
 def _assert_totals_close(got: pl.DataFrame, exp: pl.DataFrame, *, msg: str = "") -> None:
@@ -107,10 +108,10 @@ def test_same_breakdown_group_sums_all_matching_generators(property_order_worksp
     _assert_totals_close(got, expected, msg="PRODUCTION_BY_TECH_AND_COMPANY (gas, rhonepower)")
 
 
-def test_breakdown_missing_property_keys_use_none_literal(test_files_root: Path) -> None:
+def test_breakdown_missing_property_keys_are_null(test_files_root: Path) -> None:
     """
     gen_company_only declares company only; country and technology are absent.
-    Breakdown must list (key,None) for missing keys, not omit them or return "{}".
+    Breakdown must map missing keys to null, not omit them or return an empty map.
     """
     root = test_files_root / "filtering_and_breakdown_property_order"
     library_dir = root / "libraries"
@@ -132,11 +133,11 @@ def test_breakdown_missing_property_keys_use_none_literal(test_files_root: Path)
         view_config,
         components_by_taxon,
     ).build(metric)
-    df = table.dataframe.collect()
+    df = with_breakdown_as_json(table.dataframe.collect())
     partial = df.filter(pl.col("component") == "gen_company_only")
     assert partial.height == 1
     assert partial["breakdown_properties"][0] == _MISSING_COUNTRY_TECH_BREAKDOWN
 
     gas_1 = df.filter(pl.col("component") == "gas_1")
     assert gas_1.height == 1
-    assert gas_1["breakdown_properties"][0] == "{(country,None),(company,rhonepower),(technology,gas)}"
+    assert gas_1["breakdown_properties"][0] == '{"country":null,"company":"rhonepower","technology":"gas"}'
