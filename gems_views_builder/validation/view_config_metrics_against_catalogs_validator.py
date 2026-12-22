@@ -10,6 +10,7 @@ class ViewConfigMetricsAgainstCatalogsValidator:
     def __init__(self, catalogs: list[Catalog], view_config: ViewConfig):
         self.view_config = view_config
         self.ids_to_catalogs = {catalog.id: catalog for catalog in catalogs}
+        self.metric_ids_by_catalog = {catalog.id: {metric.id for metric in catalog.metrics} for catalog in catalogs}
 
     def validate(self) -> None:
         logging.info(
@@ -26,9 +27,7 @@ class ViewConfigMetricsAgainstCatalogsValidator:
             raise ValueError(f"Catalog {catalog_id!r} used in view config {self.view_config.id!r} doesn't exist!")
 
     def _match_metric_id(self, catalog_id: str, metric_id: str) -> None:
-        catalog = self.ids_to_catalogs[catalog_id]
-        metric_ids = {metric.id for metric in catalog.metrics}
-        if metric_id not in metric_ids:
+        if metric_id not in self.metric_ids_by_catalog[catalog_id]:
             raise ValueError(
                 f"Metric {metric_id!r} used in view config {self.view_config.id!r} doesn't exist in catalog {catalog_id!r}"
             )
