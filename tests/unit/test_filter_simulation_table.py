@@ -15,10 +15,11 @@ from gems_views_builder.input.simulation_table import (
     attach_granular_dates,
     create_simulation_table_chunks,
     filter_simulation_table,
+    find_pairs_absent_from_simulation_table,
     load_simulation_table,
 )
 from gems_views_builder.input.view_building_input import concat_simulation_tables
-from tests.common import make_simulation_table_row
+from tests.common import make_filtered_simulation_table_row, make_simulation_table_row
 
 
 def pair_lookup_table(simulation_table: pl.LazyFrame) -> pl.LazyFrame:
@@ -200,6 +201,26 @@ def test_filter_simulation_table_keeps_calendar_matching_rows_from_every_table(
     # Assert
     filtered = collect_chunks(filtered_tables).join(lookup.collect(), on="pair_id", how="left")
     assert set(filtered["component"].to_list()) == expected_components
+
+
+def test_find_pairs_absent_from_simulation_table() -> None:
+    present_pair_id = murmur_hash("comp-a", "out")
+    missing_pair_id = murmur_hash("missing", "out-missing")
+    simulation_table = pl.DataFrame([make_filtered_simulation_table_row(pair_id=present_pair_id)]).lazy()
+    pair_lookup_rows = pl.DataFrame(
+        {
+            "component": ["comp-a", "missing"],
+            "output": ["out", "out-missing"],
+            "pair_id": [present_pair_id, missing_pair_id],
+        }
+    ).lazy()
+
+    missing_pairs = find_pairs_absent_from_simulation_table(pair_lookup_rows, simulation_table).collect()
+
+    assert missing_pairs.height == 1
+    assert missing_pairs["pair_id"].to_list() == [missing_pair_id]
+    assert missing_pairs["component"].to_list() == ["missing"]
+    assert missing_pairs["output"].to_list() == ["out-missing"]
 
 
 def test_pair_without_simulation_rows_has_no_chunk_file() -> None:

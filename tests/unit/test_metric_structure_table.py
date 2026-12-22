@@ -3,6 +3,8 @@
 
 from types import SimpleNamespace
 
+import polars as pl
+
 from gems_views_builder.common import CHUNK_NUMBER, murmur_hash
 from gems_views_builder.input.catalog import AggregOperatorType, Metric, Term
 from gems_views_builder.input.component import Component
@@ -97,6 +99,17 @@ def test_build_metric_structure_tables() -> None:
         for tables_by_metric in metric_structure_tables.values()
         for table in tables_by_metric.values()
     )
+
+
+def test_drop_pair_ids_removes_matching_rows() -> None:
+    row_1 = make_pair_row("component_1", "output_1")
+    row_2 = make_pair_row("component_2", "output_2")
+    ms_table = MetricStructureTable(rows=[row_1, row_2], metric_id="metric_1")
+
+    ms_table.drop_pair_ids(pl.LazyFrame({"pair_id": [row_2["pair_id"]]}))
+
+    assert ms_table.dataframe.collect().height == 1
+    assert ms_table.dataframe.collect()["pair_id"].to_list() == [row_1["pair_id"]]
 
 
 def test_get_pair_lookup_rows() -> None:
