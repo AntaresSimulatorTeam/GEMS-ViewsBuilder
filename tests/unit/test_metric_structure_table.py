@@ -108,9 +108,8 @@ def test_drop_pair_ids_removes_matching_rows() -> None:
 
     ms_table.drop_pair_ids(pl.LazyFrame({"pair_id": [row_2["pair_id"]]}))
 
-    remaining = ms_table.dataframe.collect()
-    assert remaining.height == 1
-    assert remaining["pair_id"].to_list() == [row_1["pair_id"]]
+    assert ms_table.dataframe.collect().height == 1
+    assert ms_table.dataframe.collect()["pair_id"].to_list() == [row_1["pair_id"]]
 
 
 def test_get_pair_lookup_rows() -> None:
