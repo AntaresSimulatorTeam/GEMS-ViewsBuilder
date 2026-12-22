@@ -85,7 +85,7 @@ GVB writes the Views in `views_out`, and a log file in `logs`:
 
 ```text
 views_out/
-└── view_area--hourly--20261019T141953.parquet
+└── view_area--hourly.parquet
 logs/
 └── gems-views-builder-pipeline-run-2026-10-19-14-19-53-072136Z.log
 ```
@@ -95,7 +95,7 @@ Open the View with any Parquet reader, for example Polars:
 ```python
 import polars as pl
 
-view = pl.read_parquet("views_out/view_area--hourly--*.parquet")
+view = pl.read_parquet("views_out/view_area--hourly.parquet")
 print(view.sort("metric_id", "metric_location", "view_date").head())
 ```
 

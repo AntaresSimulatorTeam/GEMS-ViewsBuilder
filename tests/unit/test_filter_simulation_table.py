@@ -159,7 +159,7 @@ def test_filter_simulation_table_writes_parquet(
     assert written_sorted.equals(expected_sorted), "Written parquet sim-table columns should match expected"
 
 
-def make_single_row_calendar(absolute_time_index: int, block: str, granular_date: datetime) -> Calendar:
+def make_single_row_calendar(absolute_time_index: int, block: int, granular_date: datetime) -> Calendar:
     return Calendar(
         id="calendar",
         dataframe=pl.DataFrame(
@@ -172,26 +172,27 @@ def make_single_row_calendar(absolute_time_index: int, block: str, granular_date
 @pytest.mark.parametrize(
     ("block_a", "block_b", "expected_components"),
     [
-        ("b1", "b1", {"comp-a", "comp-b"}),
-        ("b1", "b2", {"comp-a"}),
-        ("b2", "b1", {"comp-b"}),
+        (1, 1, {"comp-a", "comp-b"}),
+        (1, 2, {"comp-a"}),
+        (2, 1, {"comp-b"}),
     ],
 )
 def test_filter_simulation_table_keeps_calendar_matching_rows_from_every_table(
-    block_a: str,
-    block_b: str,
+    block_a: int,
+    block_b: int,
     expected_components: set[str],
 ) -> None:
     # Arrange
     granular_date = datetime(2026, 1, 1)
-    calendar = make_single_row_calendar(absolute_time_index=1, block="b1", granular_date=granular_date)
+    calendar = make_single_row_calendar(absolute_time_index=1, block=1, granular_date=granular_date)
+
     st_a = SimulationTable(pl.DataFrame([make_simulation_table_row(component="comp-a", block=block_a)]).lazy())
     st_b = SimulationTable(pl.DataFrame([make_simulation_table_row(component="comp-b", block=block_b)]).lazy())
+    simu_table = concat_simulation_tables([st_a, st_b])
 
     # Act
-    simulation_table = concat_simulation_tables([st_a, st_b])
-    lookup = pair_lookup_table(simulation_table)
-    filtered_st = filter_simulation_table(simulation_table, lookup)
+    lookup = pair_lookup_table(simu_table)
+    filtered_st = filter_simulation_table(simu_table, lookup)
     filtered_tables = create_simulation_table_chunks(
         attach_granular_dates(filtered_st, calendar),
         Path(mkdtemp()),
@@ -203,7 +204,7 @@ def test_filter_simulation_table_keeps_calendar_matching_rows_from_every_table(
 
 
 def test_pair_without_simulation_rows_has_no_chunk_file() -> None:
-    calendar = make_single_row_calendar(absolute_time_index=1, block="b1", granular_date=datetime(2026, 1, 1))
+    calendar = make_single_row_calendar(absolute_time_index=1, block=1, granular_date=datetime(2026, 1, 1))
     simulation_table = pl.DataFrame([make_simulation_table_row(component="comp-a")]).lazy()
     lookup = pair_lookup_table(simulation_table).collect()
 

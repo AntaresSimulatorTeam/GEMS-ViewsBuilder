@@ -61,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         type=Path,
         required=True,
-        help="Existing directory where the timestamped view result file will be written.",
+        help="Existing directory where the view result files will be written.",
     )
     parser.add_argument(
         "-f",
