@@ -11,7 +11,7 @@ from polars import LazyFrame
 
 PARQUET_COMPRESSION: Literal["zstd"] = "zstd"
 PARQUET_COMPRESSION_LEVEL = 3
-PARQUET_ROW_GROUP_SIZE = 64_000
+PARQUET_ROW_GROUP_SIZE = 512_000
 
 LOG_DIR = Path.cwd() / "logs"
 
