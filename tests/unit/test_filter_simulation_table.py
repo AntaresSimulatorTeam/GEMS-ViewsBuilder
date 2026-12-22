@@ -205,14 +205,13 @@ def test_filter_simulation_table_keeps_calendar_matching_rows_from_every_table(
 
 def test_find_pairs_absent_from_simulation_table() -> None:
     present_pair_id = murmur_hash("comp-a", "out")
-    missing_pair_id = murmur_hash("missing", "out")
+    missing_pair_id = murmur_hash("missing", "out-missing")
     simulation_table = pl.DataFrame([make_filtered_simulation_table_row(pair_id=present_pair_id)]).lazy()
     pair_lookup_rows = pl.DataFrame(
         {
             "component": ["comp-a", "missing"],
             "output": ["out", "out"],
             "pair_id": [present_pair_id, missing_pair_id],
-            "chunk_id": [present_pair_id % CHUNK_NUMBER, missing_pair_id % CHUNK_NUMBER],
         }
     ).lazy()
 
@@ -221,6 +220,7 @@ def test_find_pairs_absent_from_simulation_table() -> None:
     assert missing_pairs.height == 1
     assert missing_pairs["pair_id"].to_list() == [missing_pair_id]
     assert missing_pairs["component"].to_list() == ["missing"]
+    assert missing_pairs["output"].to_list() == ["out-missing"]
 
 
 def test_pair_without_simulation_rows_has_no_chunk_file() -> None:
