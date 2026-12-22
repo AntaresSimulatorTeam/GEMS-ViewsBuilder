@@ -119,11 +119,9 @@ def attach_granular_dates(simulation_table: pl.LazyFrame, calendar: Calendar) ->
         .filter(pl.col("block") == pl.col("block_right"))
         .drop("block_right")
     )
-    # Non-time-dependent rows are not tied to a timestep, keep them with a null date.
-    # This could be improved once we merge PR213 into main
-    granular_date_dtype = calendar.dataframe.collect_schema()["granular_date"]
+
     non_time_dep = simulation_table.filter(pl.col("absolute_time_index").is_null()).with_columns(
-        pl.lit(None).cast(granular_date_dtype).alias("granular_date")
+        pl.lit(None).cast(pl.Datetime()).alias("granular_date")
     )
 
     columns = time_dep.collect_schema().names()
