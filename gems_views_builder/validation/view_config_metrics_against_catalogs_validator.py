@@ -26,7 +26,9 @@ class ViewConfigMetricsAgainstCatalogsValidator:
             raise ValueError(f"Catalog {catalog_id!r} used in view config {self.view_config.id!r} doesn't exist!")
 
     def _match_metric_id(self, catalog_id: str, metric_id: str) -> None:
-        if metric_id not in self.ids_to_catalogs[catalog_id].metrics:
+        catalog = self.ids_to_catalogs[catalog_id]
+        metric_ids = {metric.id for metric in catalog.metrics}
+        if metric_id not in metric_ids:
             raise ValueError(
                 f"Metric {metric_id!r} used in view config {self.view_config.id!r} doesn't exist in catalog {catalog_id!r}"
             )

@@ -15,11 +15,6 @@ from pydantic import field_validator
 
 from gems_views_builder.base_model import ViewBuilderBasedModel
 
-"""
-They are the same for now but we could keep them separated for future use.
-In fact they represent the different operators
-"""
-
 
 class AggregOperatorType(Enum):
     SUM = "sum"
@@ -97,15 +92,15 @@ class Catalog:
     id: str
     taxonomy: str
     location_taxonomy_category: str
-    metrics: dict[str, Metric] = field(default_factory=dict)
+    metrics: list[Metric] = field(default_factory=list)
 
     def get_metric(self, metric_id: str) -> Metric:
         logging.debug(f"Looking up metric {metric_id!r} in catalog {self.id!r}")
-        if metric_id not in self.metrics:
-            logging.info(f"[{metric_id}] Metric not found in catalog '{self.id}' — skipping")
-            raise ValueError(f"Metric {metric_id} not found in catalog {self.id}")
-        logging.debug(f"Metric {metric_id!r} found in catalog {self.id!r}")
-        return self.metrics[metric_id]
+        for metric in self.metrics:
+            if metric.id == metric_id:
+                logging.debug(f"Metric {metric_id!r} found in catalog {self.id!r}")
+                return metric
+        raise ValueError(f"Metric {metric_id} not found in catalog {self.id}")
 
 
 def to_term(term_data: TermData) -> Term:
@@ -140,7 +135,7 @@ def load_catalog(catalog_file_path: Path) -> Catalog:
         id=parsed_catalog.id,
         taxonomy=parsed_catalog.taxonomy,
         location_taxonomy_category=parsed_catalog.location.taxonomy_category,
-        metrics={metric.id: to_metric(metric) for metric in parsed_catalog.metrics_definition},
+        metrics=[to_metric(metric) for metric in parsed_catalog.metrics_definition],
     )
     logging.info(
         f"Catalog {catalog.id!r} loaded with taxonomy {catalog.taxonomy!r} and {len(catalog.metrics)} metric(s)"

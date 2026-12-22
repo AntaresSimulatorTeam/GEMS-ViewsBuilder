@@ -137,15 +137,15 @@ def make_catalog(catalog_id: str, metric_ids: list[str]) -> Catalog:
         id=catalog_id,
         taxonomy="my_taxonomy",
         location_taxonomy_category="balance",
-        metrics={
-            metric_id: Metric(
+        metrics=[
+            Metric(
                 id=metric_id,
                 terms=[Term(taxonomy_category="production", output_id="p", location_port=None)],
                 terms_operator=AggregOperatorType.SUM,
                 time_operator=AggregOperatorType.SUM,
             )
             for metric_id in metric_ids
-        },
+        ],
     )
 
 

@@ -91,7 +91,7 @@ def make_catalogs(metrics: list[Metric]) -> list[Catalog]:
             id="catalog",
             taxonomy="taxonomy",
             location_taxonomy_category="balance",
-            metrics={"LOAD": load_metric, "PROD": prod_metric},
+            metrics=[load_metric, prod_metric],
         )
     ]
 
