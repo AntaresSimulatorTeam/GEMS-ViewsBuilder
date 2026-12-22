@@ -14,6 +14,7 @@ from gems_views_builder.validation.view_config import (
     validate_aggregation_pattern_content_uniqueness,
     validate_unique_aggregation_pattern_ids,
     validate_unique_ids,
+    validate_unique_metric_ids,
     validate_view_configs_aggregation_patterns,
 )
 from gems_views_builder.validation.view_config_metrics_against_catalogs_validator import (
@@ -125,6 +126,30 @@ def test_view_config_raises_when_ids_are_not_unique(view_config: ViewConfig) -> 
 
     # Assert
     assert str(error.value) == "View config 'view' is defined multiple times"
+
+
+def test_view_config_raises_when_same_metric_is_listed_twice(view_config: ViewConfig) -> None:
+    view_config.full_metric_ids = ["catalog.LOAD", "catalog.LOAD"]
+
+    with pytest.raises(ValueError) as error:
+        validate_unique_metric_ids(view_config)
+
+    assert str(error.value) == "Metric 'LOAD' is used multiple times in view config 'view'"
+
+
+def test_view_config_raises_when_same_metric_id_comes_from_two_catalogs(view_config: ViewConfig) -> None:
+    view_config.full_metric_ids = ["cat1.PROD", "cat2.PROD"]
+
+    with pytest.raises(ValueError) as error:
+        validate_unique_metric_ids(view_config)
+
+    assert str(error.value) == "Metric 'PROD' is used multiple times in view config 'view'"
+
+
+def test_view_config_accepts_unique_metric_ids(view_config: ViewConfig) -> None:
+    view_config.full_metric_ids = ["catalog.LOAD", "catalog.PROD"]
+
+    validate_unique_metric_ids(view_config)
 
 
 def test_view_config_aggregation_patterns_validator(view_config: ViewConfig) -> None:
