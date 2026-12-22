@@ -61,6 +61,10 @@ class MetricStructureTable:
         chunk_ids = self.dataframe.select("chunk_id").unique().collect().get_column("chunk_id")
         return [int(chunk_id) for chunk_id in chunk_ids]
 
+    def drop_pair_ids(self, pair_ids: pl.LazyFrame) -> None:
+        missing_pair_ids = pair_ids.select("pair_id").unique().collect().get_column("pair_id")
+        self.dataframe = self.dataframe.filter(~pl.col("pair_id").is_in(missing_pair_ids.implode()))
+
     def __del__(self) -> None:
         logging.debug(f"Cleaning metric structure {self._tmp_root}")
         shutil.rmtree(self._tmp_root, ignore_errors=True)

@@ -70,6 +70,14 @@ class PersistentSimulationTable(SimulationTable):
         self.file_path.unlink(missing_ok=True)
 
 
+def find_pairs_absent_from_simulation_table(
+    pair_lookup_rows: pl.LazyFrame, simulation_table: pl.LazyFrame
+) -> pl.LazyFrame:
+    """Pair-lookup rows whose pair_id is missing from the filtered simulation table."""
+    present_pair_ids = simulation_table.select("pair_id").unique().collect().get_column("pair_id")
+    return pair_lookup_rows.filter(~pl.col("pair_id").is_in(present_pair_ids.implode()))
+
+
 def load_simulation_tables(simulation_tables: list[Path]) -> list[SimulationTable]:
     return [load_simulation_table(simulation_table) for simulation_table in simulation_tables]
 
