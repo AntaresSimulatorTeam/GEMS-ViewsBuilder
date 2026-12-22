@@ -80,7 +80,9 @@ def get_pair_lookup_rows(
             frame = metric_structure_table.get_unique_pair_lookup_rows()
             if frame.limit(1).collect().is_empty():
                 logging.warning(
-                    f"Metric structure table for metric={metric_structure_table.metric_id} has no (component, output) pairs"
+                    f"Metric '{metric_structure_table.metric_id!r}' has no contributing component. "
+                    "Check the metric filter and term taxonomy categories. "
+                    "The metric will be absent from the view."
                 )
                 continue
             frames.append(frame)
