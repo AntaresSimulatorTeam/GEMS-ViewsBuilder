@@ -210,7 +210,7 @@ def test_find_pairs_absent_from_simulation_table() -> None:
     pair_lookup_rows = pl.DataFrame(
         {
             "component": ["comp-a", "missing"],
-            "output": ["out", "out"],
+            "output": ["out", "out-missing"],
             "pair_id": [present_pair_id, missing_pair_id],
         }
     ).lazy()
