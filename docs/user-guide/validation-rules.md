@@ -77,6 +77,7 @@ Across all view configs given with `--view-configs`:
 
 For each view config:
 
+- each selected metric `id` is used **only once**, so `catalog.PROD` listed twice, or `cat1.PROD` and `cat2.PROD`, is an error.
 - each aggregation pattern `id` is used **only once**, for example `Aggregation pattern 'hourly' is defined multiple times`
 - at most **10** aggregation patterns (5 time granularities × with or without scenario aggregation)
 - each combination of time granularity and scenario aggregation appears **only once**
