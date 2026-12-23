@@ -11,10 +11,10 @@ Files are `.parquet` or `.csv`. All files of one run must use the same extension
 | `block` | `UInt32` | no |
 | `component` | `String` | yes |
 | `output` | `String` | no |
-| `absolute_time_index` | `UInt32` | yes, for time-independent outputs |
-| `block_time_index` | `UInt32` | yes, for time-independent outputs |
-| `scenario_index` | `UInt32` | yes, for scenario-independent outputs |
-| `value` | `Float64` | yes, for constraints |
+| `absolute_time_index` | `UInt32` | yes |
+| `block_time_index` | `UInt32` | yes |
+| `scenario_index` | `UInt32` | yes |
+| `value` | `Float64` | yes |
 | `basis_status` | `String` | yes |
 
 ## Parquet
