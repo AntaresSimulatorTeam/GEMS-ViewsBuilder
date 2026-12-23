@@ -1,0 +1,8 @@
+fr	area	de	annual
+	VARIABLES	BEGIN	END
+	20	1	1
+
+fr	annual	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker
+		MWh	MWh	MWh	MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NODU	NODU	NODU	NODU	Profit - Euro	Profit - Euro	Profit - Euro	Profit - Euro
+																					
+	Annual	1092471	24677201	0	0	0	0	0	0	6032535	734228	0	0	2535	19228	0	0	4273567	935405686	0	0

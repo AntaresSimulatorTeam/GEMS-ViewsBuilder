@@ -1,0 +1,8 @@
+fr	area	res	annual
+	VARIABLES	BEGIN	END
+	2	1	1
+
+fr	annual	solar_pv	wind_onshore
+		MWh	MWh
+			
+	Annual	228445	3817914

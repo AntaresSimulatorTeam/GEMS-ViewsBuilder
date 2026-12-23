@@ -1,0 +1,10 @@
+fr	area	res	weekly
+	VARIABLES	BEGIN	END
+	2	5	7
+
+fr	weekly	solar_pv	wind_onshore
+		MWh	MWh
+	week	EXP	EXP
+	5	74392	1373163
+	6	88844	1067359
+	7	82999	1177425

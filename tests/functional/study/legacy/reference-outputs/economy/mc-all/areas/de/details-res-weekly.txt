@@ -1,0 +1,10 @@
+de	area	res	weekly
+	VARIABLES	BEGIN	END
+	3	5	7
+
+de	weekly	solar_farm	wind_offshore	wind_onshore
+		MWh	MWh	MWh
+	week	EXP	EXP	EXP
+	5	12095	762493	2082154
+	6	17526	902011	3317022
+	7	18488	867574	3797180

@@ -1,0 +1,62 @@
+view:
+  id: view_renewable
+  taxonomy: antares_legacy_taxonomy
+  scope:
+    location:
+      taxonomy-category: balance
+    extra-locations:
+      - id: district_europe
+      - id: district_west
+  aggregations-patterns:
+    - id: hour_ind
+      time-granularity: hour
+      scenario: false
+      location-filter:
+        - be
+    - id: hour_all
+      time-granularity: hour
+      scenario: true
+      location-filter:
+        - fr
+        - europe
+    - id: day_ind
+      time-granularity: day
+      scenario: false
+      location-filter:
+        - fr
+        - europe
+    - id: day_all
+      time-granularity: day
+      scenario: true
+      location-filter:
+        - be
+        - fr
+        - europe
+    - id: week_all
+      time-granularity: week
+      scenario: true
+      location-filter:
+        - de
+        - fr
+        - europe
+    - id: month_ind
+      time-granularity: month
+      scenario: false
+      location-filter:
+        - fr
+    - id: month_all
+      time-granularity: month
+      scenario: true
+      location-filter:
+        - be
+        - fr
+        - europe
+        - west
+    - id: year_ind
+      time-granularity: year
+      scenario: false
+    - id: year_all
+      time-granularity: year
+      scenario: true
+  metrics:
+    - id: antares_legacy_renewable_cluster_catalog.GENERATION

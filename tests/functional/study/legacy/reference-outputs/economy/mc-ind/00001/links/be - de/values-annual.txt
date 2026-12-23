@@ -1,0 +1,8 @@
+be	link	va	annual
+de	VARIABLES	BEGIN	END
+	9	1	1
+
+be	annual	FLOW LIN.	UCAP LIN.	FLOW QUAD.	CONG. FEE (ALG.)	CONG. FEE (ABS.)	MARG. COST	CONG. PROB +	CONG. PROB -	HURDLE COST
+		MWh	MWh	MWh	Euro	Euro	Euro/MW	%	%	Euro
+										
+	Annual	-48176	820868	0	4023209	4023209	3.99	100.00	100.00	0
