@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from gems_views_builder import load_taxonomy
-from gems_views_builder.input.catalog import load_catalog, load_catalogs
+from gems_views_builder.input.load import load_catalog, load_catalogs
 from gems_views_builder.multiple_files_collector import collect_yml_from_dir
 from gems_views_builder.validation.catalogs_taxonomy_validator import CatalogsTaxonomyValidator
 
