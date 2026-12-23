@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file.
 
 - View files are named `<view_config_id>--<aggregation_pattern_id>.parquet` (or `.csv`), with no timestamp.
 
+### Fixed
+
+- YAML string fields preserve unquoted values such as `no` and `001` across all input types.
+
 ## [0.1.1] - 2026-10-30
 
 ### Changed
