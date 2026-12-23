@@ -6,15 +6,15 @@ from dataclasses import dataclass
 import polars as pl
 
 from gems_views_builder.aggregators.aggregations_processor import AggregationProcessor
-from gems_views_builder.input.component import Component
 from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.simulation_table import (
     PersistentSimulationTable,
     SimulationTable,
+    attach_granular_dates,
     filter_simulation_table,
 )
 from gems_views_builder.input.view_config import ViewConfig
-from gems_views_builder.metrics_structure_builder import MetricStructureTableBuilder
+from gems_views_builder.metric_structure_table import MetricStructureTable
 
 
 @dataclass
@@ -22,25 +22,26 @@ class ViewBuildingInput:
     """Inputs of the view-building algorithm for one view config."""
 
     view_config: ViewConfig
-    filtered_st: PersistentSimulationTable
-    metric_structure_table_builder: MetricStructureTableBuilder
+    simulation_table_chunks: dict[int, PersistentSimulationTable]
+    metric_structure_tables: dict[str, MetricStructureTable]  # metric id -> table, for this view config only
     aggregation_processor: AggregationProcessor
 
 
-def make_filtered_simulation_table(raw_input_data: RawInputData) -> PersistentSimulationTable:
+def make_filtered_simulation_table(raw_input_data: RawInputData, pair_lookup_table: pl.LazyFrame) -> pl.LazyFrame:
     concatenated_st = concat_simulation_tables(raw_input_data.simulation_tables)
-    return filter_simulation_table(concatenated_st, raw_input_data.calendar)
+    filtered_st = filter_simulation_table(concatenated_st, pair_lookup_table)
+    return attach_granular_dates(filtered_st, raw_input_data.calendar)
 
 
 def create_view_building_input(
-    filtered_st: PersistentSimulationTable,
+    simulation_table_chunks: dict[int, PersistentSimulationTable],
     view_config: ViewConfig,
-    components_by_taxon: dict[str, list[Component]],
+    metric_structure_tables: dict[str, MetricStructureTable],
 ) -> ViewBuildingInput:
     return ViewBuildingInput(
         view_config=view_config,
-        filtered_st=filtered_st,
-        metric_structure_table_builder=MetricStructureTableBuilder(view_config, components_by_taxon),
+        simulation_table_chunks=simulation_table_chunks,
+        metric_structure_tables=metric_structure_tables,
         aggregation_processor=AggregationProcessor(view_config),
     )
 

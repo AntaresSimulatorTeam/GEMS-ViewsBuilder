@@ -16,7 +16,7 @@ from gems_views_builder import (
     MetricStructureTableBuilder,
     load_catalog,
 )
-from gems_views_builder.__main__ import run_view_building_process
+from gems_views_builder.__main__ import load_and_validate_input_data, run_view_building_process
 from gems_views_builder.input.component import (
     Component,
     build_component_port_connections,
@@ -50,7 +50,8 @@ def property_order_workspace(test_files_root: Path, tmp_path: Path) -> tuple[Pat
     results_dir = tmp_path / "results"
     results_dir.mkdir()
     shutil.copytree(src, dst)
-    run_view_building_process(paths_from_dataset(dst), ParquetViewSinker(results_dir))
+    raw_input_data = load_and_validate_input_data(paths_from_dataset(dst))
+    run_view_building_process(raw_input_data, ParquetViewSinker(results_dir))
     view = pl.read_parquet(next(results_dir.glob("view*.parquet")))
     return dst, view
 
@@ -126,7 +127,7 @@ def test_breakdown_missing_property_keys_use_none_literal(test_files_root: Path)
     component_port_connections = build_component_port_connections(system.connections)
     supply_components_with_port_connections(components, component_port_connections)
     view_config.metrics = [metric]
-    supply_components_with_locations(components_by_taxon, view_config)
+    supply_components_with_locations(components_by_taxon, [view_config])
 
     table = MetricStructureTableBuilder(
         view_config,
