@@ -39,7 +39,7 @@ All input options are required.
 | `--taxonomy` | file | [Taxonomy](https://gems-energy.readthedocs.io/en/latest/user-guide/input-files/taxonomy/) file (`.yml`). |
 | `--calendar` | file | Calendar file (`.csv`). |
 | `--view-configs` | pattern | One [view config](https://gems-energy.readthedocs.io/en/latest/user-guide/input-files/view-config/) file (`.yml`), or a pattern matching several, for example `"views/*.yml"`. All of them are built in the same run. |
-| `--simulation-tables` | pattern | Pattern for the [SimulationTable](https://gems-energy.readthedocs.io/en/latest/user-guide/outputs/simulation-table/) files (all `.parquet` or all `.csv`), for example `"output/st-x-mc-*.parquet"`. |
+| `--simulation-tables` | pattern | Pattern for the [Simulation Table](simulation-table.md) files (all `.parquet` or all `.csv`), for example `"output/st-x-mc-*.parquet"`. |
 
 ### Output and logs
 
