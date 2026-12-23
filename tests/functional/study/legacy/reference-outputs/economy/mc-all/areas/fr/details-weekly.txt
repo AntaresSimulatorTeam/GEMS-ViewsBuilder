@@ -1,0 +1,10 @@
+fr	area	de	weekly
+	VARIABLES	BEGIN	END
+	20	5	7
+
+fr	weekly	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker
+		MWh	MWh	MWh	MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NODU	NODU	NODU	NODU	Profit - Euro	Profit - Euro	Profit - Euro	Profit - Euro
+	week	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP
+	5	310020	8061503	0	0	0	0	0	0	2130717	591358	0	0	717	6358	0	0	1208826	272463002	0	0
+	6	375393	8298803	2998	2508	0	0	0	0	1725861	288122	0	0	861	6455	19	9	27259053	581339562	5680000	2895000
+	7	251455	8191626	0	0	0	0	0	0	1635592	266391	0	0	592	6391	0	0	865188	277543917	0	0

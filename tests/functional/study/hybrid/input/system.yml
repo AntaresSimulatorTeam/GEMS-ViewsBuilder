@@ -1,0 +1,540 @@
+system:
+  id: hybrid
+  model-libraries: antares_legacy_models
+
+  components:
+    - id: fr_gems_peaker
+      model: antares_legacy_models.thermal
+      parameters:
+        - id: cluster_min_gen_modulation
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: cluster_max_generation
+          time-dependent: false
+          scenario-dependent: false
+          value: 600
+        - id: min_power_per_unit
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: max_power_per_unit
+          time-dependent: false
+          scenario-dependent: false
+          value: 300
+        - id: generation_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 135.0
+        - id: market_bid_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 135.0
+        - id: startup_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: fixed_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: min_up_duration
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: min_down_duration
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: num_units
+          time-dependent: false
+          scenario-dependent: false
+          value: 2
+        - id: spinning
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: co2_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.5
+        - id: nox_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.3
+        - id: nh3_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: so2_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: pm2_5_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: pm5_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: pm10_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: nmvoc_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op1_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op2_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op3_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op4_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op5_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: gas
+        - id: name
+          value: fr_gems_peaker
+    - id: be_gems_battery
+      model: antares_legacy_models.short_term_storage
+      parameters:
+        - id: reservoir_capacity
+          time-dependent: false
+          scenario-dependent: false
+          value: 4000
+        - id: nominal_injection_capacity
+          time-dependent: false
+          scenario-dependent: false
+          value: 1000
+        - id: nominal_withdrawal_capacity
+          time-dependent: false
+          scenario-dependent: false
+          value: 1000
+        - id: injection_efficiency
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.92
+        - id: withdrawal_efficiency
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.92
+        - id: lower_rule_curve
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: upper_rule_curve
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: max_injection_modulation
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: max_withdrawal_modulation
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: inflows
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: initial_level
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.5
+        - id: injection_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: withdrawal_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: level_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: is_overflow_allowed
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: is_injection_variation_penalized
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: is_withdrawal_variation_penalized
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: injection_variation_penalty
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: withdrawal_variation_penalty
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: overflow_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: is_initial_level_optimized
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: battery
+        - id: name
+          value: be_gems_battery
+    - id: de_gems_solar_farm
+      model: antares_legacy_models.renewable
+      parameters:
+        - id: nominal_capacity
+          time-dependent: false
+          scenario-dependent: false
+          value: 2500
+        - id: num_units
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: de_solar_farm_profile
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: solar pv
+        - id: name
+          value: de_gems_solar_farm
+    - id: de_gems_chp
+      model: antares_legacy_models.thermal_must_run
+      parameters:
+        - id: cluster_min_gen_modulation
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: min_power_per_unit
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: max_power_per_unit
+          time-dependent: false
+          scenario-dependent: false
+          value: 500
+        - id: generation_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 40.0
+        - id: market_bid_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 40.0
+        - id: startup_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 20000.0
+        - id: fixed_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 1.0
+        - id: min_up_duration
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: min_down_duration
+          time-dependent: false
+          scenario-dependent: false
+          value: 1
+        - id: num_units
+          time-dependent: false
+          scenario-dependent: false
+          value: 4
+        - id: spinning
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: co2_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.45
+        - id: nox_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.4
+        - id: nh3_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: so2_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: pm2_5_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: pm5_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: pm10_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: nmvoc_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op1_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op2_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op3_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op4_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: op5_emissions_rate
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: de_chp_availability
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: mixed fuel
+        - id: name
+          value: de_gems_chp
+    - id: fr_gems_hydro
+      model: antares_legacy_models.long_term_storage
+      parameters:
+        - id: reservoir_capacity
+          time-dependent: false
+          scenario-dependent: false
+          value: 50000
+        - id: nominal_pumping_capacity
+          time-dependent: false
+          scenario-dependent: false
+          value: 200
+        - id: nominal_generation_capacity
+          time-dependent: false
+          scenario-dependent: false
+          value: 500
+        - id: minimum_generation
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: pumping_efficiency
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.75
+        - id: lower_rule_curve
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.5
+        - id: upper_rule_curve
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.5
+        - id: initial_and_final_level
+          time-dependent: false
+          scenario-dependent: false
+          value: 0.5
+        - id: overflow_cost
+          time-dependent: false
+          scenario-dependent: false
+          value: 0
+        - id: inflows
+          time-dependent: true
+          scenario-dependent: false
+          value: fr_hydro_inflows
+      properties:
+        - id: carrier
+          value: electricity
+    - id: be_gems_combined_heat_power
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_combined_heat_power
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: combined_heat_power
+        - id: miscellaneous_type
+          value: misc_ndg
+    - id: be_gems_biomass
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_biomass
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: biomass
+        - id: miscellaneous_type
+          value: misc_ndg
+    - id: be_gems_biogas
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_biogas
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: biogas
+        - id: miscellaneous_type
+          value: misc_ndg
+    - id: be_gems_waste
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_waste
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: waste
+        - id: miscellaneous_type
+          value: misc_ndg
+    - id: be_gems_geothermal
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_geothermal
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: geothermal
+        - id: miscellaneous_type
+          value: misc_ndg
+    - id: be_gems_other
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_other
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: other
+        - id: miscellaneous_type
+          value: misc_ndg
+    - id: be_gems_pumped_storage_power
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_pumped_storage_power
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: pumped_storage_power
+        - id: miscellaneous_type
+          value: pumped_storage_power
+    - id: be_gems_rest_world
+      model: antares_legacy_models.miscellaneous_generation
+      parameters:
+        - id: available_power
+          time-dependent: true
+          scenario-dependent: false
+          value: be_misc_rest_world
+      properties:
+        - id: carrier
+          value: electricity
+        - id: technology
+          value: rest_world
+        - id: miscellaneous_type
+          value: rest_world
+
+  area-connections:
+    - component: fr_gems_peaker
+      port: balance_port
+      area: fr
+    - component: be_gems_battery
+      port: balance_port
+      area: be
+    - component: de_gems_solar_farm
+      port: balance_port
+      area: de
+    - component: de_gems_chp
+      port: balance_port
+      area: de
+    - component: fr_gems_hydro
+      port: balance_port
+      area: fr
+    - component: be_gems_combined_heat_power
+      port: balance_port
+      area: be
+    - component: be_gems_biomass
+      port: balance_port
+      area: be
+    - component: be_gems_biogas
+      port: balance_port
+      area: be
+    - component: be_gems_waste
+      port: balance_port
+      area: be
+    - component: be_gems_geothermal
+      port: balance_port
+      area: be
+    - component: be_gems_other
+      port: balance_port
+      area: be
+    - component: be_gems_pumped_storage_power
+      port: balance_port
+      area: be
+    - component: be_gems_rest_world
+      port: balance_port
+      area: be

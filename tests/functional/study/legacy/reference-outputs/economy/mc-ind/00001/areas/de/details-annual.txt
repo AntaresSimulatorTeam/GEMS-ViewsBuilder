@@ -1,0 +1,8 @@
+de	area	de	annual
+	VARIABLES	BEGIN	END
+	25	1	1
+
+de	annual	ccgt	chp	hard_coal	lignite	ocgt	ccgt	chp	hard_coal	lignite	ocgt	ccgt	chp	hard_coal	lignite	ocgt	ccgt	chp	hard_coal	lignite	ocgt	ccgt	chp	hard_coal	lignite	ocgt
+		MWh	MWh	MWh	MWh	MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NODU	NODU	NODU	NODU	NODU	Profit - Euro	Profit - Euro	Profit - Euro	Profit - Euro	Profit - Euro
+																										
+	Annual	1271610	912000	5582886	8155854	0	0	0	0	0	0	7405678	121824	9127224	1608333	0	3178	1824	7224	8333	0	-625	15736787	95494150	195079682	0

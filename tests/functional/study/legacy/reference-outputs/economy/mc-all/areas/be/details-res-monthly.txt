@@ -1,0 +1,9 @@
+be	area	res	monthly
+	VARIABLES	BEGIN	END
+	2	1	2
+
+be	monthly		solar_pv	wind_offshore
+			MWh	MWh
+	index	month	EXP	EXP
+	1	JAN	11454	153966
+	2	FEB	90538	680988

@@ -1,0 +1,9 @@
+fr	area	res	monthly
+	VARIABLES	BEGIN	END
+	2	1	2
+
+fr	monthly		solar_pv	wind_onshore
+			MWh	MWh
+	index	month		
+	1	JAN	28327	465004
+	2	FEB	200118	3352910

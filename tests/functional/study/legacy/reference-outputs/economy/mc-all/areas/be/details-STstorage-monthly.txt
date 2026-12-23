@@ -1,0 +1,9 @@
+be	area	sts	monthly
+	VARIABLES	BEGIN	END
+	4	1	2
+
+be	monthly		battery	battery	battery	battery
+			P-injection - MW	P-withdrawal - MW	Levels - MWh	CashFlow - Euro
+	index	month	EXP	EXP	EXP	EXP
+	1	JAN	31975	31580	2799	201042
+	2	FEB	211464	211858	2847	1629735

@@ -1,0 +1,9 @@
+be	area	de	monthly
+	VARIABLES	BEGIN	END
+	10	1	2
+
+be	monthly		ccgt	nuclear	ccgt	nuclear	ccgt	nuclear	ccgt	nuclear	ccgt	nuclear
+			MWh	MWh	MIN GEN - MWh	MIN GEN - MWh	NP Cost - Euro	NP Cost - Euro	NODU	NODU	Profit - Euro	Profit - Euro
+	index	month	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP
+	1	JAN	152254	272000	0	0	787079	272	413	272	205736	13617809
+	2	FEB	586787	1623731	0	0	3954892	218291	1559	1624	1576448	73966564

@@ -1,0 +1,8 @@
+be	area	de	annual
+	VARIABLES	BEGIN	END
+	10	1	1
+
+be	annual	ccgt	nuclear	ccgt	nuclear	ccgt	nuclear	ccgt	nuclear	ccgt	nuclear
+		MWh	MWh	MIN GEN - MWh	MIN GEN - MWh	NP Cost - Euro	NP Cost - Euro	NODU	NODU	Profit - Euro	Profit - Euro
+		EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP	EXP
+	Annual	739041	1895731	0	0	4741971	218563	1971	1896	1782184	87584373
