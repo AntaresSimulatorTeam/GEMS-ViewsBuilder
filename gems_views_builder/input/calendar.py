@@ -5,8 +5,11 @@ from dataclasses import dataclass
 
 import polars as pl
 
-# Expected CSV columns (name and order)
-EXPECTED_CALENDAR_COLUMNS: set[str] = {"absolute_time_index", "block", "granular_date"}
+CALENDAR_SCHEMA = {
+    "absolute_time_index": pl.Int64,
+    "block": pl.Int64,
+    "granular_date": pl.Datetime,
+}
 
 
 @dataclass

@@ -33,7 +33,7 @@ def test_rejects_invalid_references(test_dataset_dir: Path, attribute: str, valu
     # Arrange
     taxonomy = load_taxonomy(test_dataset_dir / "taxonomy.yml")
     catalog = load_catalog(next((test_dataset_dir / "catalogs").glob("catalog.yml")))
-    target = catalog if attribute == "taxonomy" else next(iter(catalog.metrics.values())).terms[0]
+    target = catalog if attribute == "taxonomy" else catalog.metrics[0].terms[0]
     setattr(target, attribute, value)
 
     # Act & Assert

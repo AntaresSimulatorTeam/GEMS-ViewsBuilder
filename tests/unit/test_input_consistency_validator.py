@@ -19,15 +19,15 @@ def make_catalog(catalog_id: str, location_category: str, metric_ids: list[str])
         id=catalog_id,
         taxonomy="my_taxonomy",
         location_taxonomy_category=location_category,
-        metrics={
-            metric_id: Metric(
+        metrics=[
+            Metric(
                 id=metric_id,
                 terms=[],
                 terms_operator=AggregOperatorType.SUM,
                 time_operator=AggregOperatorType.SUM,
             )
             for metric_id in metric_ids
-        },
+        ],
     )
 
 

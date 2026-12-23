@@ -9,6 +9,8 @@ ALLOWED_PATTERN_COUNT = 10
 
 def validate_view_configs(view_configs: list[ViewConfig]) -> None:
     validate_unique_ids(view_configs)
+    for view_config in view_configs:
+        validate_unique_metric_ids(view_config)
     validate_view_configs_aggregation_patterns(view_configs)
 
 
@@ -18,6 +20,15 @@ def validate_unique_ids(view_configs: list[ViewConfig]) -> None:
         if view_config.id in view_config_ids:
             raise ValueError(f"View config {view_config.id!r} is defined multiple times")
         view_config_ids.add(view_config.id)
+
+
+def validate_unique_metric_ids(view_config: ViewConfig) -> None:
+    metric_ids = set()
+    for full_metric_id in view_config.full_metric_ids:
+        metric_id = full_metric_id.split(".", 1)[1]
+        if metric_id in metric_ids:
+            raise ValueError(f"Metric {metric_id!r} is used multiple times in view config {view_config.id!r}")
+        metric_ids.add(metric_id)
 
 
 def validate_view_configs_aggregation_patterns(view_configs: list[ViewConfig]) -> None:

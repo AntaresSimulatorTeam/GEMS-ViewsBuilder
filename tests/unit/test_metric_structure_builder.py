@@ -69,7 +69,7 @@ def test_3_components(test_files_root: Path) -> dict[str, Any]:
     library = create_lib_from_yml(load_lib_file(library_dir / "library.yml"))
     catalog = load_catalog(test_3 / "catalogs" / "catalog.yml")
     view_config = load_view_config(test_3 / "view_config.yml")
-    view_config.metrics = list(catalog.metrics.values())
+    view_config.metrics = list(catalog.metrics)
     components_by_taxon = build_components_by_taxonomy_category(system, library, view_config)
     return {
         "system": system,

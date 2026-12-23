@@ -41,7 +41,7 @@ def load_catalog(catalog_file_path: Path) -> Catalog:
         id=parsed_catalog.id,
         taxonomy=parsed_catalog.taxonomy,
         location_taxonomy_category=parsed_catalog.location.taxonomy_category,
-        metrics={metric.id: to_metric(metric) for metric in parsed_catalog.metrics_definition},
+        metrics=[to_metric(metric) for metric in parsed_catalog.metrics_definition],
     )
     logging.info(
         f"Catalog {catalog.id!r} loaded with taxonomy {catalog.taxonomy!r} and {len(catalog.metrics)} metric(s)"
