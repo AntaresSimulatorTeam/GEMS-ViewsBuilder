@@ -100,25 +100,34 @@ def make_component(properties: dict[str, str]) -> Component:
     return Component(SimpleNamespace(id="fake", model=SimpleNamespace(id="lib.model"), properties=properties))
 
 
-def test_format_breakdown_properties_missing_keys_use_none_literal() -> None:
+def test_format_breakdown_properties_missing_keys_are_none() -> None:
     breakdown = [
         PropertySchema(key="country"),
         PropertySchema(key="company"),
         PropertySchema(key="technology"),
     ]
     component = make_component({"company": "rhonepower"})
-    assert component.format_breakdown_properties(breakdown) == "{(country,None),(company,rhonepower),(technology,None)}"
+
+    assert component.format_breakdown_properties(breakdown) == {
+        "country": None,
+        "company": "rhonepower",
+        "technology": None,
+    }
 
 
 def test_format_breakdown_properties_all_keys_present() -> None:
     breakdown = [PropertySchema(key="technology"), PropertySchema(key="company")]
-    component = make_component({"technology": "gas", "company": "rhonepower"})
-    assert component.format_breakdown_properties(breakdown) == "{(technology,gas),(company,rhonepower)}"
+    # Component declares the properties in the reverse order of the breakdown.
+    component = make_component({"company": "rhonepower", "technology": "gas"})
+    assert component.format_breakdown_properties(breakdown) == {
+        "technology": "gas",
+        "company": "rhonepower",
+    }
 
 
 def test_format_breakdown_properties_empty_breakdown() -> None:
     component = make_component({"company": "x"})
-    assert component.format_breakdown_properties(None) == "{}"
+    assert component.format_breakdown_properties(None) == {}
 
 
 def _component_matches_filters(metric_filter: PropertySchema | None, component: Component) -> bool:

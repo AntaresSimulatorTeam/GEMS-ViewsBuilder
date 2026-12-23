@@ -35,12 +35,13 @@ from gems_views_builder.input.system import load_system
 from gems_views_builder.input.view_config import load_view_config
 from gems_views_builder.multiple_files_collector import collect_yml_from_dir
 from gems_views_builder.view import ParquetViewSinker
+from tests.common import breakdown_filter_expression
 from tests.conftest import paths_from_dataset
 
 # Same (technology, company) as filtering_and_breakdown, but YAML property order differs per component.
-_GAS_RHONEPOWER_GENERATORS = ("gas_1", "gas_2")
-_GAS_RHONEPOWER_BREAKDOWN = "{(technology,gas),(company,rhonepower)}"
-_MISSING_COUNTRY_TECH_BREAKDOWN = "{(country,None),(company,rhonepower),(technology,None)}"
+GAS_RHONEPOWER_GENERATORS = ("gas_1", "gas_2")
+GAS_RHONEPOWER_BREAKDOWN = {"technology": "gas", "company": "rhonepower"}
+MISSING_COUNTRY_TECH_BREAKDOWN = {"country": None, "company": "rhonepower", "technology": None}
 
 
 @pytest.fixture()
@@ -74,11 +75,11 @@ def test_generators_with_same_properties_share_one_breakdown_key(
     _, view = property_order_workspace
     rows = view.filter(pl.col("metric_id") == "PRODUCTION_BY_TECH_AND_COMPANY")
     gas_rhonepower_rows = rows.filter(
-        pl.col("breakdown_properties").str.contains("gas") & pl.col("breakdown_properties").str.contains("rhonepower")
+        (pl.col("breakdown_properties").map.get("technology") == "gas")
+        & (pl.col("breakdown_properties").map.get("company") == "rhonepower")
     )
     assert gas_rhonepower_rows.height > 0
-    breakdown_values = set(gas_rhonepower_rows["breakdown_properties"].unique().to_list())
-    assert breakdown_values == {_GAS_RHONEPOWER_BREAKDOWN}
+    assert gas_rhonepower_rows["breakdown_properties"][0] == GAS_RHONEPOWER_BREAKDOWN
 
 
 def test_same_breakdown_group_sums_all_matching_generators(property_order_workspace: tuple[Path, pl.DataFrame]) -> None:
@@ -87,7 +88,7 @@ def test_same_breakdown_group_sums_all_matching_generators(property_order_worksp
     sim = pl.read_parquet(next(dataset_dir.glob("simulation_table.parquet")))
 
     expected = (
-        sim.filter((pl.col("output") == "generation") & pl.col("component").is_in(_GAS_RHONEPOWER_GENERATORS))
+        sim.filter((pl.col("output") == "generation") & pl.col("component").is_in(GAS_RHONEPOWER_GENERATORS))
         .group_by("scenario_index")
         .agg(pl.col("value").sum().alias("expected_total"))
         .rename({"scenario_index": "scenario_id"})
@@ -97,7 +98,7 @@ def test_same_breakdown_group_sums_all_matching_generators(property_order_worksp
     got = (
         view.filter(
             (pl.col("metric_id") == "PRODUCTION_BY_TECH_AND_COMPANY")
-            & (pl.col("breakdown_properties") == _GAS_RHONEPOWER_BREAKDOWN)
+            & breakdown_filter_expression(GAS_RHONEPOWER_BREAKDOWN)
         )
         .group_by("scenario_id")
         .agg(pl.col("metric_value").sum().alias("view_total"))
@@ -107,10 +108,10 @@ def test_same_breakdown_group_sums_all_matching_generators(property_order_worksp
     _assert_totals_close(got, expected, msg="PRODUCTION_BY_TECH_AND_COMPANY (gas, rhonepower)")
 
 
-def test_breakdown_missing_property_keys_use_none_literal(test_files_root: Path) -> None:
+def test_breakdown_missing_property_keys_are_null(test_files_root: Path) -> None:
     """
     gen_company_only declares company only; country and technology are absent.
-    Breakdown must list (key,None) for missing keys, not omit them or return "{}".
+    Breakdown must map missing keys to null, not omit them or return an empty map.
     """
     root = test_files_root / "filtering_and_breakdown_property_order"
     library_dir = root / "libraries"
@@ -135,8 +136,12 @@ def test_breakdown_missing_property_keys_use_none_literal(test_files_root: Path)
     df = table.dataframe.collect()
     partial = df.filter(pl.col("component") == "gen_company_only")
     assert partial.height == 1
-    assert partial["breakdown_properties"][0] == _MISSING_COUNTRY_TECH_BREAKDOWN
+    assert partial["breakdown_properties"][0] == MISSING_COUNTRY_TECH_BREAKDOWN
 
     gas_1 = df.filter(pl.col("component") == "gas_1")
     assert gas_1.height == 1
-    assert gas_1["breakdown_properties"][0] == "{(country,None),(company,rhonepower),(technology,gas)}"
+    assert gas_1["breakdown_properties"][0] == {
+        "country": None,
+        "company": "rhonepower",
+        "technology": "gas",
+    }

@@ -26,7 +26,7 @@ def make_metric_view(rows: list[tuple[datetime, float]], tmp_path: Path) -> Metr
         {
             "metric_id": ["M"] * n,
             "metric_location": ["L"] * n,
-            "breakdown_properties": [""] * n,
+            "breakdown_properties": pl.Series([{}] * n, dtype=pl.Map(pl.String, pl.String)),
             "absolute_time_index": list(range(1, n + 1)),
             "scenario_id": [0] * n,
             "granular_metric_value": [value for _, value in rows],
