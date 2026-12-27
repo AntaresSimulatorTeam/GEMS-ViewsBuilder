@@ -16,12 +16,12 @@ from gems_views_builder.common import (
 
 METRIC_STRUCTURE_TABLE_SCHEMA = pl.Schema(
     {
-        "metric_id": pl.Utf8,
-        "component": pl.Utf8,
-        "metric_location": pl.Utf8,
-        "breakdown_properties": pl.Utf8,
-        "output": pl.Utf8,
-        "weight_output_id": pl.Utf8,
+        "metric_id": pl.String(),
+        "component": pl.String(),
+        "metric_location": pl.String(),
+        "breakdown_properties": pl.Map(pl.String, pl.String),
+        "output": pl.String(),
+        "weight_output_id": pl.String(),
     }
 )
 

@@ -36,7 +36,7 @@ def create_metric_structure_table() -> MetricStructureTable:
             "metric_id": "M",
             "component": "comp",
             "metric_location": "L",
-            "breakdown_properties": "",
+            "breakdown_properties": {},
             "output": "out",
             "weight_output_id": "1",
         }
