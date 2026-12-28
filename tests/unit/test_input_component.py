@@ -20,12 +20,15 @@ def test_location_none_returns_own_component() -> None:
     assert component.is_located_at(None, "balance") is True
     location = component.location(None, "balance")
     assert location.id == "area"
-    assert location.match_extra_locations([]) == []
+    assert location.match_extra_locations([], "view_config_id") == []
 
 
 def test_match_extra_locations_reads_own_properties() -> None:
     location = Component(make_raw_component("paris", "lib.bus", {"country": "France", "district": "IleDeFrance"}))
-    assert location.match_extra_locations(["country", "district", "city_part"]) == ["France", "IleDeFrance"]
+    assert location.match_extra_locations(["country", "district", "city_part"], "view_config_id") == [
+        "France",
+        "IleDeFrance",
+    ]
 
 
 def test_supply_components_with_taxon() -> None:

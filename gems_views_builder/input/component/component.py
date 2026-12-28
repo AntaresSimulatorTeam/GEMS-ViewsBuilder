@@ -57,9 +57,19 @@ class Component:
     def location(self, location_port: str | None, location_taxonomy_category: str) -> "Component":
         return self.locations[(location_port, location_taxonomy_category)]
 
-    def match_extra_locations(self, extra_locations: list[str]) -> list[str]:
+    def match_extra_locations(self, extra_locations: list[str], view_config_id: str) -> list[str]:
         """Return property values for configured extra-location keys present on this component."""
-        return [self.properties[location] for location in extra_locations if location in self.properties]
+
+        locations = []
+        for location in extra_locations:
+            if location in self.properties:
+                if self.id == self.properties[location]:
+                    raise ValueError(
+                        f"View Config={view_config_id!r} has both component id={self.id!r} and the value of extra location {location!r} "
+                        f"Rename component={self.id!r} or extra location value={location!r}"
+                    )
+                locations.append(self.properties[location])
+        return locations
 
     def format_breakdown_properties(self, breakdown: list[PropertySchema] | None) -> dict[str, str | None]:
         if not breakdown:
