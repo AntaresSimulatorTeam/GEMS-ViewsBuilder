@@ -7,13 +7,25 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import polars as pl
+from pyarrow.parquet import ParquetFile
 
 from gems_views_builder.common import sink_to_parquet
+
+
+def count_rows(frame: pl.LazyFrame) -> int:
+    return int(frame.select(pl.len()).collect().item())
+
+
+@dataclass
+class ViewInformation:
+    output_path: Path
+    row_count: int
 
 
 @dataclass
 class View:
     dataframe: pl.LazyFrame
+    view_information: ViewInformation
 
 
 class ViewSinker(ABC):
@@ -30,7 +42,13 @@ class ParquetViewSinker(ViewSinker):
         file_path = self.output_path / f"{file_name}.parquet"
         sink_to_parquet(frame, file_path)
         logging.info("Results merged into parquet file")
-        return View(dataframe=pl.scan_parquet(file_path))
+        return View(
+            dataframe=pl.scan_parquet(file_path),
+            view_information=ViewInformation(
+                output_path=file_path,
+                row_count=ParquetFile(file_path).metadata.num_rows,  # type: ignore[no-untyped-call]
+            ),
+        )
 
 
 def map_to_json(column: str) -> pl.Expr:
@@ -51,4 +69,8 @@ class CsvViewSinker(ViewSinker):
         file_path = self.output_path / f"{file_name}.csv"
         frame.with_columns(map_to_json("breakdown_properties")).sink_csv(file_path)
         logging.info("Results merged into csv file")
-        return View(dataframe=pl.scan_csv(file_path))
+        dataframe = pl.scan_csv(file_path)
+        return View(
+            dataframe=dataframe,
+            view_information=ViewInformation(output_path=file_path, row_count=count_rows(dataframe)),
+        )
