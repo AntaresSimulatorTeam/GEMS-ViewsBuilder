@@ -6,7 +6,14 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from gems_views_builder.view import CsvViewSinker, ParquetViewSinker, ViewSinker, ViewSinkerFactory
+from gems_views_builder.view import (
+    CsvViewSinker,
+    ParquetViewSinker,
+    View,
+    ViewInformation,
+    ViewSinker,
+    ViewSinkerFactory,
+)
 
 
 @pytest.mark.parametrize(
@@ -72,3 +79,5 @@ def test_view_sinker_returns_output_path_and_row_count(tmp_path: Path, output_fo
     assert view.view_information.row_count == 3
     assert view.view_information.output_path.exists()
     assert view.dataframe.collect().height == 3
+    assert isinstance(view.view_information, ViewInformation)
+    assert isinstance(view, View)
