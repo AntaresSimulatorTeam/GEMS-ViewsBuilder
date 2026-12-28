@@ -63,7 +63,7 @@ class Component:
         Added lower to be sure that we won't come in situation where France!=france or something similar
         """
 
-        locations = []
+        locations = set()
         for location in extra_locations:
             if location in self.properties:
                 if self.id.lower() == self.properties[location].lower():
@@ -71,8 +71,13 @@ class Component:
                         f"View Config={view_config_id!r} has both component id={self.id!r} and the value of extra location {location!r} "
                         f"Rename component={self.id!r} or extra location value={location!r}"
                     )
-                locations.append(self.properties[location])
-        return locations
+                if self.properties[location] in locations:
+                    raise ValueError(
+                        f"View Config={view_config_id!r} has multiple extra locations with the same value {self.properties[location]!r} "
+                        f"Make sure that you have unique extra location value for {self.id!r}"
+                    )
+                locations.add(self.properties[location])
+        return list(locations)
 
     def format_breakdown_properties(self, breakdown: list[PropertySchema] | None) -> dict[str, str | None]:
         if not breakdown:

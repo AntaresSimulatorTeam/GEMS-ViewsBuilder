@@ -26,11 +26,14 @@ def test_location_none_returns_own_component() -> None:
 
 
 def test_match_extra_locations_reads_own_properties() -> None:
+    # Arrange
     location = Component(make_raw_component("paris", "lib.bus", {"country": "France", "district": "IleDeFrance"}))
-    assert location.match_extra_locations(["country", "district", "city_part"], "view_config_id") == [
-        "France",
-        "IleDeFrance",
-    ]
+
+    # Act
+    locations = location.match_extra_locations(["country", "district", "city_part"], "view_config_id")
+
+    # Assert
+    assert set(locations) == {"France", "IleDeFrance"}
 
 
 def test_supply_components_with_taxon() -> None:
@@ -76,3 +79,19 @@ def test_match_extra_locations_raises_when_component_id_is_equal_to_extra_locati
     # Act / Assert
     with pytest.raises(ValueError):
         component.match_extra_locations(["country", "district", "city_part"], "view_config_id")
+
+
+def test_match_extra_locations_raises_when_multiple_extra_location_keys_have_the_same_value() -> None:
+    # Arrange
+    component = Component(
+        make_raw_component(
+            "paris",
+            "lib.bus",
+            {"country": "France", "district": "IleDeFrance", "city_part": "duplicate", "city_part_2": "duplicate"},
+        )
+    )
+
+    # Act / Assert
+    with pytest.raises(ValueError) as error:
+        component.match_extra_locations(["country", "district", "city_part", "city_part_2"], "view_config_id")
+    assert "Make sure that you have unique extra location value for 'paris'" in str(error.value)
