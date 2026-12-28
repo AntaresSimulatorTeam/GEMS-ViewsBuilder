@@ -6,7 +6,7 @@ from collections import defaultdict
 import polars as pl
 
 from gems_views_builder.metric_view import MetricView, PersistentMetricView
-from gems_views_builder.view.view_sinker import ViewSinker
+from gems_views_builder.view.view_sinker import View, ViewSinker
 
 
 def group_views(
@@ -34,8 +34,10 @@ def accumulate_views(views: list[MetricView]) -> pl.LazyFrame:
     return pl.scan_parquet([v.persistence_path for v in persistent_views])
 
 
-def accumulate_on_disk(metric_views: list[MetricView], sinker: ViewSinker) -> None:
+def accumulate_on_disk(metric_views: list[MetricView], sinker: ViewSinker) -> list[View]:
+    written_views: list[View] = []
     for (view_config_id, aggregation_pattern_id), views in group_views(metric_views).items():
         accumulated_views = accumulate_views(views)
         save_file_name = f"{view_config_id}--{aggregation_pattern_id}"
-        sinker.sink(accumulated_views, save_file_name)
+        written_views.append(sinker.sink(accumulated_views, save_file_name))
+    return written_views
