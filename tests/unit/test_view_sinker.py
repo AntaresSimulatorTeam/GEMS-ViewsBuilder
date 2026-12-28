@@ -6,6 +6,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
+from gems_views_builder.common import VERSION
 from gems_views_builder.view import (
     CsvViewSinker,
     ParquetViewSinker,
@@ -59,7 +60,7 @@ def test_csv_view_sinker_writes_breakdown_properties_as_json(tmp_path: Path) -> 
 
 def test_parquet_view_sinker_keeps_breakdown_properties_as_map(tmp_path: Path) -> None:
     # Act
-    view = ParquetViewSinker(tmp_path).sink(make_output_frame(), "view")
+    view = ParquetViewSinker(tmp_path).sink(make_output_frame(), "view--hourly")
 
     # Assert
     assert view.dataframe.collect_schema()["breakdown_properties"] == pl.Map(pl.String, pl.String)
@@ -72,12 +73,23 @@ def test_view_sinker_returns_output_path_and_row_count(tmp_path: Path, output_fo
     sinker = ViewSinkerFactory(tmp_path, output_format).make()
 
     # Act
-    view = sinker.sink(make_output_frame(), "view")
+    view = sinker.sink(make_output_frame(), "view--hourly")
 
     # Assert
-    assert view.view_information.output_path == tmp_path / f"view.{output_format}"
+    assert view.view_information.output_path == tmp_path / f"view--hourly.{output_format}"
     assert view.view_information.row_count == 3
     assert view.view_information.output_path.exists()
     assert view.dataframe.collect().height == 3
     assert isinstance(view.view_information, ViewInformation)
     assert isinstance(view, View)
+
+
+def test_parquet_view_sinker_writes_metadata(tmp_path: Path) -> None:
+    # Act
+    view = ParquetViewSinker(tmp_path).sink(make_output_frame(), "view--hourly")
+
+    # Assert
+    metadata = pl.read_parquet_metadata(view.view_information.output_path)
+    assert metadata["gems-views:producer-version"] == VERSION
+    assert metadata["gems-views:view-id"] == "view"
+    assert metadata["gems-views:pattern-id"] == "hourly"
