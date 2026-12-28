@@ -12,10 +12,6 @@ from pyarrow.parquet import ParquetFile
 from gems_views_builder.common import sink_to_parquet
 
 
-def count_rows(frame: pl.LazyFrame) -> int:
-    return int(frame.select(pl.len()).collect().item())
-
-
 @dataclass
 class ViewInformation:
     output_path: Path
@@ -74,3 +70,7 @@ class CsvViewSinker(ViewSinker):
             dataframe=dataframe,
             view_information=ViewInformation(output_path=file_path, row_count=count_rows(dataframe)),
         )
+
+
+def count_rows(frame: pl.LazyFrame) -> int:
+    return int(frame.select(pl.len()).collect().item())
