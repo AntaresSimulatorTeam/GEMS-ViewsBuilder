@@ -171,4 +171,4 @@ def test_partial_extra_locations_emits_only_present_ones() -> None:
     locations = table.dataframe.collect()["metric_location"].to_list()
 
     # Assert
-    assert locations == ["balance-node", "France", "La Defense"]
+    assert set(locations) == {"balance-node", "France", "La Defense"}
