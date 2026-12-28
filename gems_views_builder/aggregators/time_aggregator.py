@@ -90,8 +90,9 @@ class TimeAggregator(CreatePersistingView):
                     "breakdown_properties",
                     "view_date",
                     "scenario_id",
-                    pl.col("metric_value").cast(pl.Float64),
-                ]
+                    "metric_value",
+                ],
+                maintain_order=True,
             )
         )
 
