@@ -4,9 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `ViewSinker.sink()` returns a `View` with `view_information`: the written file path and the number of rows. 
+- Parquet row count is read from the file footer
+- CSV row count is counted from the written file.
+
 ### Changed
 
 - View files are named `<view_config_id>--<aggregation_pattern_id>.parquet` (or `.csv`), with no timestamp.
+- **Breaking:** `View` now requires `view_information`. Code that builds a `View` with only a dataframe must also pass `ViewInformation`.
+- **Breaking:** `accumulate_on_disk()`, `run_view_building_process()`, and `main()` now return the list of written `View` objects instead of `None`.
 
 ## [0.1.1] - 2026-10-30
 
