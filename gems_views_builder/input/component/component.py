@@ -58,12 +58,15 @@ class Component:
         return self.locations[(location_port, location_taxonomy_category)]
 
     def match_extra_locations(self, extra_locations: list[str], view_config_id: str) -> list[str]:
-        """Return property values for configured extra-location keys present on this component."""
+        """
+        Return property values for configured extra-location keys present on this component.
+        Added lower to be sure that we won't come in situation where France!=france or something similar
+        """
 
         locations = []
         for location in extra_locations:
             if location in self.properties:
-                if self.id == self.properties[location]:
+                if self.id.lower() == self.properties[location].lower():
                     raise ValueError(
                         f"View Config={view_config_id!r} has both component id={self.id!r} and the value of extra location {location!r} "
                         f"Rename component={self.id!r} or extra location value={location!r}"

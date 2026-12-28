@@ -3,6 +3,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from gems_views_builder.input.component import (
     Component,
     group_components_by_taxon,
@@ -56,3 +58,21 @@ def test_match() -> None:
     assert component.match(None) is True
     assert component.match(PropertySchema(key="technology", value="gas")) is True
     assert component.match(PropertySchema(key="technology", value="nuclear")) is False
+
+
+@pytest.mark.parametrize(
+    "properties",
+    [
+        {"country": "France", "district": "IleDeFrance", "city_part": "paris"},
+        {"country": "France", "district": "IleDeFrance", "city_part": "Paris"},
+    ],
+)
+def test_match_extra_locations_raises_when_component_id_is_equal_to_extra_location_value(
+    properties: dict[str, str],
+) -> None:
+    # Arrange
+    component = Component(make_raw_component("paris", "lib.bus", properties))
+
+    # Act / Assert
+    with pytest.raises(ValueError):
+        component.match_extra_locations(["country", "district", "city_part"], "view_config_id")
