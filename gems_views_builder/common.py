@@ -4,8 +4,9 @@
 import logging
 import sys
 from datetime import datetime, timezone
+from importlib.metadata import version
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
 from polars import LazyFrame
 
@@ -14,14 +15,20 @@ PARQUET_COMPRESSION_LEVEL = 3
 PARQUET_ROW_GROUP_SIZE = 512_000
 
 LOG_DIR = Path.cwd() / "logs"
+VERSION = version("gems-views-builder")
 
 
-def sink_to_parquet(dataframe: LazyFrame, path: Path) -> None:
+def sink_to_parquet(dataframe: LazyFrame, path: Path, metadata: Optional[dict[str, str]] = None) -> None:
+    """
+    Metadata is optional because we will require it only for final outputs.
+    This isn't required for intermediate outputs.
+    """
     dataframe.sink_parquet(
-        path,
+        path=path,
         compression=PARQUET_COMPRESSION,
         compression_level=PARQUET_COMPRESSION_LEVEL,
         row_group_size=PARQUET_ROW_GROUP_SIZE,
+        metadata=metadata,
     )
 
 
