@@ -8,7 +8,8 @@ import pytest
 from gems_craft.model.parsing import parse_yaml_library  # type: ignore
 
 from gems_views_builder import load_taxonomy
-from gems_views_builder.input.library import create_lib_from_yml, load_lib_file
+from gems_views_builder.input.library import create_lib_from_yml
+from gems_views_builder.input.load import load_lib_file
 from gems_views_builder.validation.validate_library_taxonomy import validate_libraries_against_taxonomy
 
 # Category "balance" requires one port. The library model declares that category and exposes none.

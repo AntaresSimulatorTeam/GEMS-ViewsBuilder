@@ -58,7 +58,7 @@ Each YAML file is read against its GEMS format. **Unknown fields are rejected**,
 
 - each component sets every property its model declares, and each property only once
 
-**Simulation Tables** ([format](https://gems-energy.readthedocs.io/en/latest/user-guide/outputs/simulation-table/))
+**Simulation Tables** ([format](simulation-table.md))
 
 - exactly these columns, none missing and none extra: `block`, `component`, `output`, `absolute_time_index`, `block_time_index`, `scenario_index`, `value`, `basis_status`
 

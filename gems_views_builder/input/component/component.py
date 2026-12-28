@@ -61,17 +61,16 @@ class Component:
         """Return property values for configured extra-location keys present on this component."""
         return [self.properties[location] for location in extra_locations if location in self.properties]
 
-    def format_breakdown_properties(self, breakdown: list[PropertySchema] | None) -> str:
+    def format_breakdown_properties(self, breakdown: list[PropertySchema] | None) -> dict[str, str | None]:
         if not breakdown:
-            return "{}"
-        pairs: list[str] = []
+            return {}
+        breakdown_prop: dict[str, str | None] = {}
         for prop in breakdown:
-            key = prop.key
-            if key not in self.properties:
-                pairs.append(f"({key},None)")
+            if prop.key not in self.properties:
+                breakdown_prop[prop.key] = None
             else:
-                pairs.append(f"({key},{self.properties[key]})")
-        return "{" + ",".join(pairs) + "}"
+                breakdown_prop[prop.key] = self.properties[prop.key]
+        return breakdown_prop
 
     def match(self, filter: PropertySchema | None) -> bool:
         if filter is None:

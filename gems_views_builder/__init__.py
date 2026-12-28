@@ -18,27 +18,31 @@ from gems_craft.model.parsing import (  # type: ignore
 )
 from gems_craft.model.taxonomy import Taxonomy, TaxonomyCategory, TaxonomyItem, load_taxonomy  # type: ignore
 
-from gems_views_builder.input.calendar import Calendar, load_calendar
+from gems_views_builder.input.calendar import Calendar
 from gems_views_builder.input.catalog import (
     AggregOperatorType,
     Catalog,
     Metric,
     PropertySchema,
     Term,
-    load_catalog,
-    load_catalogs,
 )
 from gems_views_builder.input.library import Library, associate_models_with_a_taxon
+from gems_views_builder.input.load import (
+    load_calendar,
+    load_catalog,
+    load_catalogs,
+    load_simulation_table,
+    load_view_config,
+)
 from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.simulation_table import (
     PersistentSimulationTable,
     SimulationTable,
     filter_simulation_table,
-    load_simulation_table,
 )
 from gems_views_builder.input.system import System
 from gems_views_builder.input.view_building_input import ViewBuildingInput, create_view_building_input
-from gems_views_builder.input.view_config import TimeGranularity, ViewConfig, load_view_config
+from gems_views_builder.input.view_config import TimeGranularity, ViewConfig
 from gems_views_builder.metric_structure_table import MetricStructureTable
 from gems_views_builder.metric_view import MetricView, PersistentMetricView
 from gems_views_builder.metrics_structure_builder import MetricStructureTableBuilder
