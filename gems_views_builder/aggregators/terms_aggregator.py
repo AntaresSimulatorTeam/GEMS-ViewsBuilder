@@ -49,6 +49,15 @@ class TermsAggregator(CreatePersistingView):
                     "granular_date",
                 ]
             )
+            .sort(
+                [
+                    "metric_id",
+                    "metric_location",
+                    "breakdown_properties",
+                    "scenario_id",
+                    "absolute_time_index",
+                ]
+            )
         )
 
     # Overrides parent class method.
