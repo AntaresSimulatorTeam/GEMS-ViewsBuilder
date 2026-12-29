@@ -1,6 +1,8 @@
 # Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
+from datetime import datetime
+
 from gems_views_builder.aggregators.columns_additioner import ColumnsAdditioner
 from gems_views_builder.aggregators.location_filtering import LocationFiltering
 from gems_views_builder.aggregators.scenario_aggregator import ScenarioAggregator
@@ -11,9 +13,9 @@ from gems_views_builder.metric_view import MetricView
 
 
 class PatternAggregator:
-    def __init__(self, pattern: AggregationPattern) -> None:
+    def __init__(self, pattern: AggregationPattern, first_simulated_date: datetime | None = None) -> None:
         self.pattern = pattern
-        self.time_aggregator = TimeAggregator(pattern.time_granularity)
+        self.time_aggregator = TimeAggregator(pattern.time_granularity, first_simulated_date)
         self.scenario_aggregator = ScenarioAggregator(pattern.scenario)
         self.columns_additioner = ColumnsAdditioner(pattern.scenario)
         self.location_filtering = LocationFiltering(pattern)
@@ -29,10 +31,10 @@ class PatternAggregator:
 
 
 class AggregationPatternList:
-    def __init__(self, view_config: ViewConfig) -> None:
+    def __init__(self, view_config: ViewConfig, first_simulated_date: datetime | None = None) -> None:
         self.aggregation_patterns: list[PatternAggregator] = []
         for pattern in view_config.aggregation_patterns:
-            self.aggregation_patterns.append(PatternAggregator(pattern))
+            self.aggregation_patterns.append(PatternAggregator(pattern, first_simulated_date))
 
     def run(self, metric_view: MetricView, metric: Metric) -> list[MetricView]:
         views: list[MetricView] = []

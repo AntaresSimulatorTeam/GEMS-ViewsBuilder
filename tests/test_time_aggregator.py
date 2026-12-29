@@ -102,6 +102,28 @@ def test_truncation_groups_by_window(tmp_path: Path) -> None:
     assert df["metric_value"].dtype == pl.Float64
 
 
+def test_weeks_are_counted_from_first_date(tmp_path: Path) -> None:
+    # Arrange: 2027-01-01 is a Friday.
+    aggregator = TimeAggregator(TimeGranularity.WEEK)
+    rows = [
+        (datetime(2027, 1, 1, 0, 0), 10.0),
+        (datetime(2027, 1, 4, 12, 0), 20.0),  # Monday, still in the first week
+        (datetime(2027, 1, 7, 23, 0), 30.0),
+        (datetime(2027, 1, 8, 0, 0), 40.0),
+        (datetime(2027, 1, 15, 5, 0), 50.0),
+    ]
+    metric_view = make_metric_view(rows, tmp_path)
+    metric = make_metric(AggregOperatorType.SUM)
+
+    # Act
+    out_metric_view = aggregator.run(metric_view, metric)
+
+    # Assert
+    df = out_metric_view.lazy_data_frame().collect().sort("view_date")
+    assert df["view_date"].to_list() == [datetime(2027, 1, 1), datetime(2027, 1, 8), datetime(2027, 1, 15)]
+    assert df["metric_value"].to_list() == approx([60.0, 40.0, 50.0])
+
+
 def test_temporal_aggregation_avg(tmp_path: Path) -> None:
     # Arrange
     aggregator = TimeAggregator(TimeGranularity.DAY)
