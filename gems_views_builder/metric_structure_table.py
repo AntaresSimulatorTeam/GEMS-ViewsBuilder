@@ -37,11 +37,11 @@ class MetricStructureTable:
         self.metric_id = metric_id
         logging.info(f"[{metric_id}] Metric structure table has {len(rows)} rows")
 
-        self.rows = pl.DataFrame(rows, schema=METRIC_STRUCTURE_TABLE_SCHEMA)
+        metric_structure_table = pl.DataFrame(rows, schema=METRIC_STRUCTURE_TABLE_SCHEMA)
         metric_structure_dir = self._tmp_root / "views" / "metric_structure"
         metric_structure_dir.mkdir(parents=True, exist_ok=True)
         file_path = metric_structure_dir / f"{metric_id}.parquet"
-        self.rows.write_parquet(
+        metric_structure_table.write_parquet(
             file_path,
             compression=PARQUET_COMPRESSION,
             compression_level=PARQUET_COMPRESSION_LEVEL,
