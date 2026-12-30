@@ -58,8 +58,8 @@ def build_metric_structure_tables(
     view_configs: list[ViewConfig], components_by_taxon: dict[str, list[Component]]
 ) -> dict[str, dict[str, MetricStructureTable]]:
     """Metric structure tables keyed by view config id, then by metric id."""
-    ms_tables_by_view_config: dict[str, dict[str, MetricStructureTable]] = {}
+    metric_structure_tables: dict[str, dict[str, MetricStructureTable]] = {}
     for view_config in view_configs:
         builder = MetricStructureTableBuilder(view_config, components_by_taxon)
-        ms_tables_by_view_config[view_config.id] = {metric.id: builder.build(metric) for metric in view_config.metrics}
-    return ms_tables_by_view_config
+        metric_structure_tables[view_config.id] = {metric.id: builder.build(metric) for metric in view_config.metrics}
+    return metric_structure_tables
