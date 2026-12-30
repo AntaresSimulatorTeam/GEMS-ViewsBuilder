@@ -13,7 +13,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from gems_views_builder.__main__ import run_view_building_process
+from gems_views_builder.__main__ import load_and_validate_input_data, run_view_building_process
 from gems_views_builder.view import ParquetViewSinker
 from tests.common import breakdown_filter_expression
 from tests.conftest import paths_from_dataset
@@ -32,7 +32,8 @@ def filtering_and_breakdown_workspace(test_files_root: Path, tmp_path: Path) -> 
     src = test_files_root / "filtering_and_breakdown"
     results_dir = tmp_path / "results"
     results_dir.mkdir()
-    run_view_building_process(paths_from_dataset(src), ParquetViewSinker(results_dir))
+    raw_input_data = load_and_validate_input_data(paths_from_dataset(src))
+    run_view_building_process(raw_input_data, ParquetViewSinker(results_dir))
     view = pl.read_parquet(next(results_dir.glob("view*.parquet")))
     return src, view
 

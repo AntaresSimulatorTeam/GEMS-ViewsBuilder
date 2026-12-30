@@ -109,6 +109,14 @@ def build_component_port_connections(connections: list[Any]) -> dict[str, dict[s
 
 def supply_components_with_locations(
     components_by_taxon: dict[str, list[Component]],
+    view_configs: list[ViewConfig],
+) -> None:
+    for view_config in view_configs:
+        supply_components_with_locations_for_view_config(components_by_taxon, view_config)
+
+
+def supply_components_with_locations_for_view_config(
+    components_by_taxon: dict[str, list[Component]],
     view_config: ViewConfig,
 ) -> None:
     """Precompute each component's metric locations from catalog terms.

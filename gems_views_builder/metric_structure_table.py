@@ -21,7 +21,9 @@ METRIC_STRUCTURE_TABLE_SCHEMA = pl.Schema(
         "metric_location": pl.String(),
         "breakdown_properties": pl.Map(pl.String, pl.String),
         "output": pl.String(),
-        "weight_output_id": pl.String(),
+        "weight_output_id": pl.Int8(),
+        "pair_id": pl.Int64(),
+        "chunk_id": pl.UInt8(),
     }
 )
 
@@ -32,13 +34,16 @@ class MetricStructureTable:
     # # One edge case here is that directories never be cleaned up, only will be cleaned while calling destructor
     def __init__(self, rows: list[dict[str, object]], metric_id: str) -> None:
         self._tmp_root = Path(tempfile.mkdtemp())
+        self.metric_id = metric_id
         logging.info(f"[{metric_id}] Metric structure table has {len(rows)} rows")
 
-        self.rows = pl.DataFrame(rows, schema=METRIC_STRUCTURE_TABLE_SCHEMA)
+        metric_structure_table = pl.DataFrame(rows, schema=METRIC_STRUCTURE_TABLE_SCHEMA)
         metric_structure_dir = self._tmp_root / "views" / "metric_structure"
         metric_structure_dir.mkdir(parents=True, exist_ok=True)
         file_path = metric_structure_dir / f"{metric_id}.parquet"
-        self.rows.write_parquet(
+
+        logging.info(f"[{metric_id}] Metric structure table has {len(rows)} rows")
+        metric_structure_table.write_parquet(
             file_path,
             compression=PARQUET_COMPRESSION,
             compression_level=PARQUET_COMPRESSION_LEVEL,
@@ -50,6 +55,42 @@ class MetricStructureTable:
         # # It's better to perform operations on lazy data frame, rather than one pl.dataframe && pl.lazyDataFrame
         self.dataframe: pl.LazyFrame = pl.scan_parquet(file_path)
 
+    def get_unique_pair_lookup_rows(self) -> pl.LazyFrame:
+        """Distinct (component, output) pairs by pair_id, keeping already-computed ids."""
+        return self.dataframe.select(["component", "output", "pair_id", "chunk_id"]).unique(subset=["pair_id"])
+
+    def get_unique_chunk_ids(self) -> list[int]:
+        chunk_ids = self.dataframe.select("chunk_id").unique().collect().get_column("chunk_id")
+        return [int(chunk_id) for chunk_id in chunk_ids]
+
     def __del__(self) -> None:
         logging.debug(f"Cleaning metric structure {self._tmp_root}")
         shutil.rmtree(self._tmp_root, ignore_errors=True)
+
+
+def check_if_frame_is_empty(frame: pl.LazyFrame) -> bool:
+    return frame.limit(1).collect().is_empty()
+
+
+def get_pair_lookup_rows(
+    metric_structure_tables_by_view_config: dict[str, dict[str, MetricStructureTable]],
+) -> pl.LazyFrame:
+    """Merge distinct pair-lookup rows across MSTs (dedupe by pair_id, no re-hash)."""
+    frames = []
+    for metric_structure_tables_by_metric in metric_structure_tables_by_view_config.values():
+        for metric_structure_table in metric_structure_tables_by_metric.values():
+            frame = metric_structure_table.get_unique_pair_lookup_rows()
+            if check_if_frame_is_empty(frame):
+                logging.warning(
+                    f"Metric structure table for metric={metric_structure_table.metric_id} has no (component, output) pairs"
+                )
+                continue
+            frames.append(frame)
+
+    if not frames:
+        raise Warning(
+            "Every metric structure table is empty. "
+            "At least one metric structure table must contain a (component, output) pair."
+        )
+
+    return pl.concat(frames).unique(subset=["pair_id"])

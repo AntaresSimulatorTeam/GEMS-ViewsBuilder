@@ -1,7 +1,7 @@
 # Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from gems_craft.model.taxonomy import Taxonomy  # type: ignore
 
@@ -23,4 +23,4 @@ class RawInputData:
     system: System
     simulation_tables: list[SimulationTable]
     calendar: Calendar
-    catalogs: list[Catalog] = field(default_factory=list)
+    catalogs: list[Catalog]
