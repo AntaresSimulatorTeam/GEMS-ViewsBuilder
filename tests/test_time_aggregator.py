@@ -102,11 +102,11 @@ def test_truncation_groups_by_window(tmp_path: Path) -> None:
 
 
 def test_year_view_date_is_the_first_simulated_day(tmp_path: Path) -> None:
-    aggregator = TimeAggregator(TimeGranularity.YEAR, first_calendar_date=datetime(2029, 7, 4))
+    aggregator = TimeAggregator(TimeGranularity.YEAR, first_calendar_date=datetime(2027, 7, 4))
     rows = [
-        (datetime(2029, 7, 4, 3, 0), 10.0),
-        (datetime(2029, 12, 31, 23, 0), 20.0),
-        (datetime(2030, 6, 30, 12, 0), 30.0),
+        (datetime(2027, 7, 4, 3, 0), 10.0),
+        (datetime(2027, 12, 31, 23, 0), 20.0),
+        (datetime(2028, 6, 30, 12, 0), 30.0),
     ]
     metric_view = make_metric_view(rows, tmp_path)
     metric = make_metric(AggregOperatorType.SUM)
@@ -115,7 +115,7 @@ def test_year_view_date_is_the_first_simulated_day(tmp_path: Path) -> None:
 
     df = out_metric_view.lazy_data_frame().collect()
     assert df.shape[0] == 1
-    assert df["view_date"][0] == datetime(2029, 7, 4)
+    assert df["view_date"][0] == datetime(2027, 7, 4)
     assert df["metric_value"][0] == approx(60.0)
 
 
