@@ -1,0 +1,8 @@
+de	area	res	annual
+	VARIABLES	BEGIN	END
+	3	1	1
+
+de	annual	solar_farm	wind_offshore	wind_onshore
+		MWh	MWh	MWh
+		EXP	EXP	EXP
+	Annual	48109	2532078	9196356

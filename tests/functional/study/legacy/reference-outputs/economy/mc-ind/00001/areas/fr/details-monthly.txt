@@ -1,0 +1,9 @@
+fr	area	de	monthly
+	VARIABLES	BEGIN	END
+	20	1	2
+
+fr	monthly		ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker	ccgt	nuclear	oil	peaker
+			MWh	MWh	MWh	MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	MIN GEN - MWh	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NP Cost - Euro	NODU	NODU	NODU	NODU	Profit - Euro	Profit - Euro	Profit - Euro	Profit - Euro
+	index	month																				
+	1	JAN	222938	3543760	0	0	0	0	0	0	923007	197750	0	0	507	2750	0	0	949737	143811823	0	0
+	2	FEB	869533	21133441	0	0	0	0	0	0	5109528	536478	0	0	2028	16478	0	0	3323830	791593863	0	0

@@ -1,0 +1,8 @@
+be	area	sts	annual
+	VARIABLES	BEGIN	END
+	4	1	1
+
+be	annual	battery	battery	battery	battery
+		P-injection - MW	P-withdrawal - MW	Levels - MWh	CashFlow - Euro
+		EXP	EXP	EXP	EXP
+	Annual	243438	243438	2840	1830777

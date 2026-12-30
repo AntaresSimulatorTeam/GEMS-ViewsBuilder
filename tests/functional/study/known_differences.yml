@@ -1,0 +1,242 @@
+# Metrics of the Views that do not match the legacy outputs of Antares Simulator yet, and why.
+#
+# Valid for the versions in README.md. A difference that is in no entry is a regression. An entry (or
+# one of the values it lists) that matches no difference any more must be removed.
+#
+# Fields. The ones that select rows take a value or a list; when absent, they select every value.
+#   metric       (required) id of the metric in its catalog
+#   pipeline     (required) simulator, simulator-hybrid, gemspy, or all
+#   kind         value (default): both sides have the row, the values differ
+#                missing: legacy prints a value, the view has no row
+#                extra: the view has a row that legacy does not print, or a row without date
+#   view         view_area, view_link, view_thermal, view_renewable, view_storage (the digest views
+#                count as view_area and view_link)
+#   location     area, link or district id: fr, be_fr, europe...
+#   breakdown    e.g. technology=gas, name=ccgt
+#   granularity  hourly, daily, weekly, monthly, annual
+#   scenario     year (values of each Monte-Carlo year), exp, std, min, max
+#   varies       true: depends on which of several optimal solutions the solver returns. Not reported
+#                when it matches
+#   cause        short name, same as in README.md
+#   reason       (required) why it differs, with the issue
+
+# ------------------------------------------------------------------ Antares Simulator, to be fixed
+
+- metric: [AVL_DTG, CO2_EMIS, NOX_EMIS, RES_LOAD, OP_COST, OV_COST, NP_COST, NODU]
+  pipeline: simulator
+  view: view_area
+  location: [de, europe]
+  cause: must-run-not-written
+  reason: &must-run >-
+    The Simulator writes no row for must-run clusters in its Simulation Tables, so the cluster `chp`
+    (2 GW in `de`) is missing from every sum. https://github.com/AntaresSimulatorTeam/Antares_Simulator/pull/4123
+
+- metric: DTG_BY_TECHNOLOGY
+  pipeline: simulator
+  kind: missing
+  location: de
+  breakdown: technology=mixed fuel
+  cause: must-run-not-written
+  reason: *must-run
+
+- metric: [GENERATION, MIN_GEN, NODU, NP_COST, PROFIT]
+  pipeline: simulator
+  kind: missing
+  view: view_thermal
+  location: de
+  breakdown: name=chp
+  cause: must-run-not-written
+  reason: *must-run
+
+- metric: [AVL_DTG, CO2_EMIS, NH3_EMIS, SO2_EMIS, NOX_EMIS, PM2_5_EMIS, PM5_EMIS, PM10_EMIS, NMVOC_EMIS,
+           OP1_EMIS, OP2_EMIS, OP3_EMIS, OP4_EMIS, OP5_EMIS, DTG_BY_TECHNOLOGY, DTG_MRG, NODU, NP_COST,
+           OP_COST, OV_COST]
+  pipeline: simulator
+  kind: extra
+  view: view_area
+  location: [de, europe]
+  cause: must-run-not-written
+  reason: &must-run-undated >-
+    `system-for-views.yml` declares the must-run cluster `chp`, which has no row in the Simulation Tables:
+    GVB writes one row without date and with value 0 per scenario or statistic.
+    https://github.com/AntaresSimulatorTeam/Antares_Simulator/pull/4123
+
+- metric: [GENERATION, MIN_GEN, NODU, NP_COST, PROFIT]
+  pipeline: simulator
+  kind: extra
+  view: view_thermal
+  breakdown: [name=chp, name=de_thermal_chp]
+  cause: must-run-not-written
+  reason: *must-run-undated
+
+- metric: [HURDLE_COST, MARG_COST]
+  pipeline: [simulator, simulator-hybrid]
+  kind: [missing, extra]
+  location: [be_de, be_fr]
+  cause: link-outputs-not-written
+  reason: >-
+    The Simulator does not write `prop_cost` and `capacity_shadow_price` for a link without hurdle cost: the
+    legacy values have no view row, and GVB writes one row without date and with value 0 per scenario or
+    statistic. https://github.com/AntaresSimulatorTeam/Antares_Simulator/issues/4118,
+    https://github.com/AntaresSimulatorTeam/GEMS-ViewsBuilder/issues/160
+
+- metric: MARG_COST
+  pipeline: [simulator, simulator-hybrid]
+  location: de_fr
+  granularity: [hourly, monthly, annual]
+  cause: link-marginal-cost
+  reason: >-
+    `capacity_shadow_price` is the dual value of the flow split, not the reduced cost that legacy prints.
+    https://github.com/AntaresSimulatorTeam/Antares_Simulator/issues/4119
+
+- metric: [MIN_GEN, PROFIT]
+  pipeline: [simulator, simulator-hybrid]
+  view: view_thermal
+  cause: thermal-min-generation
+  reason: >-
+    The Simulation Tables use the minimum stable power where legacy uses the minimum generation of the
+    cluster (`PthetaInf`). https://github.com/AntaresSimulatorTeam/Antares_Simulator/issues/4120
+
+- metric: CASHFLOW
+  pipeline: simulator
+  view: view_storage
+  granularity: [daily, monthly, annual]
+  cause: storage-cashflow-rounding
+  reason: >-
+    The Simulator rounds the profit of a storage to the euro at every hour: the sums drift by up to 20 EUR.
+    https://github.com/AntaresSimulatorTeam/Antares_Simulator/issues/4121
+
+- metric: ROW_BAL
+  pipeline: all
+  location: [europe, west]
+  scenario: year
+  cause: district-row-balance
+  reason: >-
+    Legacy prints 0 on districts in the year-by-year outputs, and the sum of the areas in the synthesis: the
+    Views are right in both. Probable bug of the legacy outputs, no issue yet.
+
+- metric: DTG_BY_TECHNOLOGY
+  pipeline: [simulator-hybrid, gemspy]
+  kind: extra
+  location: europe
+  breakdown: technology=mixed fuel
+  cause: district-must-run-group
+  reason: >-
+    Legacy leaves out of the district files the thermal groups that have must-run clusters only
+    (`dynamicAggregation/setDataBase.cpp`). The Views are right. No issue yet.
+
+# --------------------------------------------------------------------- accepted, by design
+
+- metric: [NODU, NP_COST, OP_COST, OV_COST]
+  pipeline: all
+  cause: unit-commitment-costs
+  reason: >-
+    Legacy smooths the number of units on over the whole year after the optimisation; the Simulation Tables
+    (and the GEMS models) compute it week by week. Start-up and fixed costs differ, and the costs that
+    include them. https://github.com/AntaresSimulatorTeam/Antares_Simulator/issues/4120
+
+- metric: LOLP
+  pipeline: all
+  location: [fr, europe, west]
+  cause: probability-aggregation
+  reason: &probability >-
+    Legacy gives the share of Monte-Carlo years with at least one such hour in the period, the Views the share
+    of hours. https://github.com/AntaresSimulatorTeam/AntaresLegacyModels-to-GEMS-Converter/issues/159
+
+- metric: [CONG_PROB_DIR, CONG_PROB_INDIR]
+  pipeline: all
+  cause: probability-aggregation
+  reason: *probability
+
+- metric: [H_STOR, H_PUMP, H_INFL]
+  pipeline: all
+  kind: missing
+  location: [be, de]
+  cause: absent-object
+  reason: &absent >-
+    Legacy prints 0 for an object that the area does not have, the Views have no row.
+
+- metric: [MISC_NDG, PSP, ROW_BAL]
+  pipeline: all
+  kind: missing
+  location: [de, fr]
+  cause: absent-object
+  reason: *absent
+
+- metric: MIN_GEN
+  pipeline: [simulator-hybrid, gemspy]
+  kind: missing
+  view: view_thermal
+  location: de
+  breakdown: name=chp
+  cause: absent-object
+  reason: >-
+    Legacy prints 0 for a must-run cluster. The model `thermal_must_run` has no such output, so the Views have
+    no row.
+
+# --------------------------------------------------------------------- hybrid study
+
+- metric: AVL_DTG
+  pipeline: simulator-hybrid
+  kind: [value, extra]
+  location: [fr, west, europe]
+  cause: constant-parameter-undated
+  reason: >-
+    The availability of the GEMS peaker is a constant parameter, so the Simulator writes it without time index.
+    GVB puts its 600 MW in a row without date, and the dated rows lack them. No issue yet.
+
+# --------------------------------------------------------------------- GEMS study
+
+- metric: [RES_GENERATION, UNSP_ENRG, RES_LOAD]
+  pipeline: gemspy
+  view: view_area
+  cause: renewable-rounding
+  reason: &rounding >-
+    Legacy rounds the hourly production of the clusters in production factor to the MW, the GEMS model does
+    not. Unsupplied energy and residual load follow (1.5 MWh at most in an hour of loss of load).
+
+- metric: GENERATION
+  pipeline: gemspy
+  view: view_renewable
+  cause: renewable-rounding
+  reason: *rounding
+
+- metric: MARG_COST
+  pipeline: gemspy
+  cause: link-marginal-cost
+  reason: >-
+    `capacity_shadow_price` of the library is the absolute price difference between the two areas, not the
+    reduced cost that legacy prints. https://github.com/AntaresSimulatorTeam/AntaresLegacyModels-to-GEMS-Converter/issues/225
+
+# ------------------------------------- equivalent optima: same cost, other dispatch (check_studies.py)
+
+- metric: [BALANCE, CO2_EMIS, NOX_EMIS, DTG_BY_TECHNOLOGY, DTG_MRG, MRG_PRICE, OP_COST, OV_COST, H_LEV, H_PUMP,
+           H_STOR, STS_INJECTION, STS_WITHDRAWAL, STS_LEVEL]
+  pipeline: [simulator-hybrid, gemspy]
+  view: view_area
+  varies: true
+  cause: equivalent-optima
+  reason: &optima >-
+    The problem has several solutions with the same cost, and the solver returns another one than for the
+    legacy study: storages, thermal units and flows are dispatched differently. Not a defect.
+
+- metric: [FLOW_LIN, UCAP_LIN, CONG_FEE_ABS, CONG_FEE_ALG, HURDLE_COST, MARG_COST]
+  pipeline: [simulator-hybrid, gemspy]
+  view: view_link
+  varies: true
+  cause: equivalent-optima
+  reason: *optima
+
+- metric: [GENERATION, NODU, NP_COST, PROFIT]
+  pipeline: [simulator-hybrid, gemspy]
+  view: view_thermal
+  varies: true
+  cause: equivalent-optima
+  reason: *optima
+
+- metric: [CASHFLOW, LEVELS, P_INJECTION, P_WITHDRAWAL]
+  pipeline: [simulator-hybrid, gemspy]
+  view: view_storage
+  varies: true
+  cause: equivalent-optima
+  reason: *optima
