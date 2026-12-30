@@ -73,9 +73,7 @@ def filter_simulation_table(simulation_table: pl.LazyFrame, calendar: Calendar) 
 
     filtered = pl.scan_parquet(output_path)
     first_calendar_date = filtered.select(pl.col("granular_date").min()).collect().item()
-    return PersistentSimulationTable(
-        dataframe=filtered, file_path=output_path, first_calendar_date=first_calendar_date
-    )
+    return PersistentSimulationTable(dataframe=filtered, file_path=output_path, first_calendar_date=first_calendar_date)
 
 
 def join(

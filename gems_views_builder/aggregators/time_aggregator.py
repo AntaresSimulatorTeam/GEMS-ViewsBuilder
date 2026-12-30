@@ -99,28 +99,31 @@ class TimeAggregator(CreatePersistingView):
 
 
 def date_column_into_time_granularity(
-    time_granularity: TimeGranularity, min_datetime: datetime | None = None
+    time_granularity: TimeGranularity, first_calendar_datetime: datetime | None = None
 ) -> pl.Expr:
     if time_granularity == TimeGranularity.WEEK:
-        return truncate_week_from("granular_date", min_datetime).alias("view_date")
+        return truncate_week_from(pl.col("granular_date"), first_calendar_datetime).alias("view_date")
     if time_granularity == TimeGranularity.YEAR:
-        return first_simulated_day("granular_date", min_datetime).alias("view_date")
+        return truncate_day(first_calendar_datetime).alias("view_date")
     return pl.col("granular_date").dt.truncate(TRUNCATE_WINDOWS[time_granularity]).alias("view_date")
 
 
-def first_simulated_day(col: str, start: datetime | None = None) -> pl.Expr:
-    """First simulated day: `start` when given, else the earliest date in `col`."""
-    if start is None:
-        return pl.col(col).dt.truncate("1d").min()
-    return pl.lit(start).dt.truncate("1d")
+def truncate_day(column: pl.Expr | datetime | None) -> pl.Expr:
+    """
+    Truncate a datetime column or the first calendar date to the start of the day.
+    2024.11.11 12:00 becomes 2024.11.11 00:00.
+    Null stays null.
+    """
+    expr = column if isinstance(column, pl.Expr) else pl.lit(column, dtype=pl.Datetime)
+    return expr.dt.truncate("1d")
 
 
-def truncate_week_from(col: str, start: datetime | None = None) -> pl.Expr:
-    """7-day blocks counted from `start` (default: earliest date in the column)."""
-    day = pl.col(col).dt.truncate("1d")
-    first = first_simulated_day(col, start)
-    offset = (day - first).dt.total_days() % 7
-    return day - pl.duration(days=offset)
+def truncate_week_from(column: pl.Expr, first_calendar_date: datetime | None = None) -> pl.Expr:
+    """7-day blocks counted from first calendar date."""
+    day_truncated_datetime = truncate_day(column)
+    day_truncated_first_calendar_date = truncate_day(first_calendar_date)
+    offset = (day_truncated_datetime - day_truncated_first_calendar_date).dt.total_days() % 7
+    return day_truncated_datetime - pl.duration(days=offset)
 
 
 def aggregate_into_column(agg_operator: AggregOperatorType, column_name: str) -> pl.Expr:

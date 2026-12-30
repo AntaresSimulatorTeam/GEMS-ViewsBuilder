@@ -121,7 +121,7 @@ def test_year_view_date_is_the_first_simulated_day(tmp_path: Path) -> None:
 
 def test_weeks_are_counted_from_first_date(tmp_path: Path) -> None:
     # Arrange: 2027-01-01 is a Friday.
-    aggregator = TimeAggregator(TimeGranularity.WEEK)
+    aggregator = TimeAggregator(TimeGranularity.WEEK, first_calendar_date=datetime(2027, 1, 1))
     rows = [
         (datetime(2027, 1, 1, 0, 0), 10.0),
         (datetime(2027, 1, 4, 12, 0), 20.0),  # Monday, still in the first week
