@@ -13,7 +13,6 @@ from gems_views_builder.input.component import (
     supply_components_with_locations,
 )
 from gems_views_builder.input.raw_input_data import RawInputData
-from gems_views_builder.input.simulation_table import split_simulation_table_into_chunks
 from gems_views_builder.input.view_building_input import (
     create_view_building_input,
     make_filtered_simulation_table,
@@ -21,9 +20,7 @@ from gems_views_builder.input.view_building_input import (
 from gems_views_builder.input.view_config import populate_view_configs_with_metrics
 from gems_views_builder.input_paths import InputPaths
 from gems_views_builder.loader import Loader
-from gems_views_builder.metric_structure_table import get_pair_lookup_rows
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
-from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
 from gems_views_builder.validation.input_paths_validator import InputPathsValidator
 from gems_views_builder.validation.input_validation import validate_input_data
 from gems_views_builder.view import ViewBuilder, ViewSinker, ViewSinkerFactory, accumulate_on_disk
@@ -47,11 +44,7 @@ def run_view_building_process(raw_input_data: RawInputData, view_sinker: ViewSin
 
     supply_components_with_locations(components_by_taxon, raw_input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(raw_input_data.view_configs, components_by_taxon)
-    pair_lookup_rows = get_pair_lookup_rows(metric_structure_tables)
-    pair_lookup_table = PersistentPairLookupTable(pair_lookup_rows)
-
-    filtered_simulation_table = make_filtered_simulation_table(raw_input_data, pair_lookup_table.dataframe)
-    simulation_table_chunks = split_simulation_table_into_chunks(filtered_simulation_table)
+    simulation_table_chunks = make_filtered_simulation_table(metric_structure_tables, raw_input_data)
 
     for view_config in raw_input_data.view_configs:
         view_building_input = create_view_building_input(

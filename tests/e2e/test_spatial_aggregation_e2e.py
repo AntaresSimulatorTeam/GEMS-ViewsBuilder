@@ -23,13 +23,10 @@ from gems_views_builder.__main__ import build_components_by_taxon
 from gems_views_builder.input.catalog import AggregOperatorType, Catalog, Metric, PropertySchema, Term
 from gems_views_builder.input.component import supply_components_with_locations
 from gems_views_builder.input.raw_input_data import RawInputData
-from gems_views_builder.input.simulation_table import split_simulation_table_into_chunks
 from gems_views_builder.input.view_building_input import create_view_building_input, make_filtered_simulation_table
 from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
-from gems_views_builder.metric_structure_table import get_pair_lookup_rows
 from gems_views_builder.metric_view import MetricView
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
-from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
 from gems_views_builder.view import ViewBuilder
 from tests.e2e.utils import (
     build_raw_input_data,
@@ -180,14 +177,14 @@ def test_extra_locations_values_in_final_metric_views() -> None:
     components_by_taxon = build_components_by_taxon(input_data)
     supply_components_with_locations(components_by_taxon, input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
-    pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
-    filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)
-    chunks = split_simulation_table_into_chunks(filtered_simulation_table)
+    filtered_simulation_table = make_filtered_simulation_table(metric_structure_tables, input_data)
 
     # Act
     views = []
     for view_config in input_data.view_configs:
-        view_building_input = create_view_building_input(chunks, view_config, metric_structure_tables[view_config.id])
+        view_building_input = create_view_building_input(
+            filtered_simulation_table, view_config, metric_structure_tables[view_config.id]
+        )
         views.extend(ViewBuilder(view_building_input).build())
     views_by_metric = views_grouped_by_metric_id(views)
 
