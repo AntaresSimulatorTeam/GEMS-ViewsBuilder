@@ -12,13 +12,12 @@ from gems_views_builder.input.catalog import AggregOperatorType, Metric
 from gems_views_builder.input.view_config import TimeGranularity
 from gems_views_builder.metric_view import MetricView
 
-# # Polars truncate windows are strings like "1h", "1d", "1mo", "1y".
-# # Weeks are handled separately by truncate_week_from.
+# # Polars truncate windows are strings like "1h", "1d", "1mo".
+# # Weeks and years are counted from the first simulated date, not from Monday or 1 January.
 TRUNCATE_WINDOWS: dict[TimeGranularity, str] = {
     TimeGranularity.HOUR: "1h",
     TimeGranularity.DAY: "1d",
     TimeGranularity.MONTH: "1mo",
-    TimeGranularity.YEAR: "1y",
 }
 
 T = TypeVar("T", bound="TimeAggregator")
@@ -104,15 +103,36 @@ def date_column_into_time_granularity(
 ) -> pl.Expr:
     if time_granularity == TimeGranularity.WEEK:
         return truncate_week_from("granular_date", min_datetime).alias("view_date")
+    if time_granularity == TimeGranularity.YEAR:
+        return truncate_year_from("granular_date", min_datetime).alias("view_date")
     return pl.col("granular_date").dt.truncate(TRUNCATE_WINDOWS[time_granularity]).alias("view_date")
+
+
+def origin_day(col: str, start: datetime | None = None) -> tuple[pl.Expr, pl.Expr]:
+    """Day of each row, and the origin day (first simulated date, else earliest date in `col`)."""
+    day = pl.col(col).dt.truncate("1d")
+    first = day.min() if start is None else pl.lit(start).dt.truncate("1d")
+    return day, first
 
 
 def truncate_week_from(col: str, start: datetime | None = None) -> pl.Expr:
     """7-day blocks counted from `start` (default: earliest date in the column)."""
-    day = pl.col(col).dt.truncate("1d")
-    first = day.min() if start is None else pl.lit(start).dt.truncate("1d")
+    day, first = origin_day(col, start)
     offset = (day - first).dt.total_days() % 7
     return day - pl.duration(days=offset)
+
+
+def truncate_year_from(col: str, start: datetime | None = None) -> pl.Expr:
+    """Year blocks counted from `start` (default: earliest date in the column).
+
+    Each year runs until the same calendar date one year later (excluded), so leap days
+    follow the dates rather than a fixed 365-day length.
+    """
+    day, first = origin_day(col, start)
+    years = day.dt.year() - first.dt.year()
+    anniversary = first.dt.offset_by(pl.format("{}y", years))
+    n = years - (day < anniversary).cast(pl.Int32)
+    return first.dt.offset_by(pl.format("{}y", n))
 
 
 def aggregate_into_column(agg_operator: AggregOperatorType, column_name: str) -> pl.Expr:

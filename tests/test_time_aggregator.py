@@ -48,7 +48,6 @@ def make_metric(time_operator: AggregOperatorType) -> Metric:
         (TimeGranularity.HOUR, datetime(2026, 1, 1, 3, 30), datetime(2026, 1, 1, 3, 0)),
         (TimeGranularity.DAY, datetime(2026, 1, 1, 20, 0), datetime(2026, 1, 1, 0, 0)),
         (TimeGranularity.MONTH, datetime(2026, 1, 15, 10, 0), datetime(2026, 1, 1, 0, 0)),
-        (TimeGranularity.YEAR, datetime(2026, 3, 15, 10, 0), datetime(2026, 1, 1, 0, 0)),
     ],
 )
 def test_date_column_function(
@@ -100,6 +99,58 @@ def test_truncation_groups_by_window(tmp_path: Path) -> None:
     assert df["view_date"][0] == datetime(2026, 1, 1, 0, 0)
     assert df["metric_value"][0] == approx(30.0)
     assert df["metric_value"].dtype == pl.Float64
+
+
+def test_years_are_counted_from_first_date(tmp_path: Path) -> None:
+    # Arrange: origin is 2029-07-01, so the next year starts on 2030-07-01.
+    aggregator = TimeAggregator(TimeGranularity.YEAR)
+    rows = [
+        (datetime(2029, 7, 1, 0, 0), 10.0),
+        (datetime(2029, 12, 31, 23, 0), 20.0),
+        (datetime(2030, 6, 30, 12, 0), 30.0),
+        (datetime(2030, 7, 1, 0, 0), 40.0),
+        (datetime(2031, 7, 1, 5, 0), 50.0),
+    ]
+    metric_view = make_metric_view(rows, tmp_path)
+    metric = make_metric(AggregOperatorType.SUM)
+
+    # Act
+    out_metric_view = aggregator.run(metric_view, metric)
+
+    # Assert
+    df = out_metric_view.lazy_data_frame().collect().sort("view_date")
+    assert df["view_date"].to_list() == [datetime(2029, 7, 1), datetime(2030, 7, 1), datetime(2031, 7, 1)]
+    assert df["metric_value"].to_list() == approx([60.0, 40.0, 50.0])
+
+
+def test_year_with_explicit_origin_ignores_january(tmp_path: Path) -> None:
+    aggregator = TimeAggregator(TimeGranularity.YEAR, first_simulated_date=datetime(2029, 7, 4))
+    rows = [
+        (datetime(2029, 7, 4, 0, 0), 10.0),
+        (datetime(2030, 7, 3, 23, 0), 20.0),
+        (datetime(2030, 7, 4, 0, 0), 30.0),
+    ]
+    metric_view = make_metric_view(rows, tmp_path)
+    metric = make_metric(AggregOperatorType.SUM)
+
+    out_metric_view = aggregator.run(metric_view, metric)
+
+    df = out_metric_view.lazy_data_frame().collect().sort("view_date")
+    assert df["view_date"].to_list() == [datetime(2029, 7, 4), datetime(2030, 7, 4)]
+    assert df["metric_value"].to_list() == approx([30.0, 30.0])
+
+
+def test_year_buckets_follow_calendar_dates_across_leap_day() -> None:
+    df = pl.DataFrame(
+        {"granular_date": [datetime(2024, 2, 29), datetime(2025, 2, 27), datetime(2025, 2, 28)]},
+        schema={"granular_date": pl.Datetime},
+    )
+    date_col = date_column_into_time_granularity(TimeGranularity.YEAR, datetime(2024, 2, 29))
+    assert df.select(date_col).to_series().to_list() == [
+        datetime(2024, 2, 29),
+        datetime(2024, 2, 29),
+        datetime(2025, 2, 28),
+    ]
 
 
 def test_weeks_are_counted_from_first_date(tmp_path: Path) -> None:

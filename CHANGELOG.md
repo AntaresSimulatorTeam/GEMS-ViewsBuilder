@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Year aggregation is counted from the first simulated time step, like week aggregation, not from 1 January.
 - View files are named `<view_config_id>--<aggregation_pattern_id>.parquet` (or `.csv`), with no timestamp.
 
 ## [0.1.1] - 2026-10-30
