@@ -37,7 +37,7 @@ The study itself, the [system](https://gems-energy.readthedocs.io/en/latest/user
 1. **Loads and checks** every input: file formats, required columns, and consistency between the libraries, the taxonomy, the catalogs and the view configs. The checks are listed on the [Validation rules](user-guide/validation-rules.md) page.
 2. **Locates** each component: finds the location (for example the area) it belongs to, through the connections of the system.
 3. **Computes** each selected metric from the Simulation Table.
-4. **Aggregates** it per location, in time (hour, day, week, month or year) and, if requested, across scenarios (mean, standard deviation, minimum, maximum). Hour, day and month follow the calendar. Week and year start at the first simulated time step, not on Monday or 1 January.
+4. **Aggregates** it per location, in time (hour, day, week, month or year) and, if requested, across scenarios (mean, standard deviation, minimum, maximum). Hour, day and month follow the calendar. Weeks are counted from the first simulated day, not from Monday. A year is that whole simulated horizon (at most one year, which may span two calendar years), labelled with its first day, not 1 January.
 5. **Writes** the Views as Parquet (recommended) or CSV files.
 
 ## Where to go next

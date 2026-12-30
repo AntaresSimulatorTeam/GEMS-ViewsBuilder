@@ -104,35 +104,23 @@ def date_column_into_time_granularity(
     if time_granularity == TimeGranularity.WEEK:
         return truncate_week_from("granular_date", min_datetime).alias("view_date")
     if time_granularity == TimeGranularity.YEAR:
-        return truncate_year_from("granular_date", min_datetime).alias("view_date")
+        return first_simulated_day("granular_date", min_datetime).alias("view_date")
     return pl.col("granular_date").dt.truncate(TRUNCATE_WINDOWS[time_granularity]).alias("view_date")
 
 
-def origin_day(col: str, start: datetime | None = None) -> tuple[pl.Expr, pl.Expr]:
-    """Day of each row, and the origin day (first simulated date, else earliest date in `col`)."""
-    day = pl.col(col).dt.truncate("1d")
-    first = day.min() if start is None else pl.lit(start).dt.truncate("1d")
-    return day, first
+def first_simulated_day(col: str, start: datetime | None = None) -> pl.Expr:
+    """First simulated day: `start` when given, else the earliest date in `col`."""
+    if start is None:
+        return pl.col(col).dt.truncate("1d").min()
+    return pl.lit(start).dt.truncate("1d")
 
 
 def truncate_week_from(col: str, start: datetime | None = None) -> pl.Expr:
     """7-day blocks counted from `start` (default: earliest date in the column)."""
-    day, first = origin_day(col, start)
+    day = pl.col(col).dt.truncate("1d")
+    first = first_simulated_day(col, start)
     offset = (day - first).dt.total_days() % 7
     return day - pl.duration(days=offset)
-
-
-def truncate_year_from(col: str, start: datetime | None = None) -> pl.Expr:
-    """Year blocks counted from `start` (default: earliest date in the column).
-
-    Each year runs until the same calendar date one year later (excluded), so leap days
-    follow the dates rather than a fixed 365-day length.
-    """
-    day, first = origin_day(col, start)
-    years = day.dt.year() - first.dt.year()
-    anniversary = first.dt.offset_by(pl.format("{}y", years))
-    n = years - (day < anniversary).cast(pl.Int32)
-    return first.dt.offset_by(pl.format("{}y", n))
 
 
 def aggregate_into_column(agg_operator: AggregOperatorType, column_name: str) -> pl.Expr:

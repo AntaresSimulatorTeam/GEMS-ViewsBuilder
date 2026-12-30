@@ -19,8 +19,6 @@ from tests.e2e.test_weekly_aggregation_e2e import (
 
 # 8736 hours = 364 days, the Antares year used in issue #233 (indices 0 to 8735).
 HOURS_PER_ANTARES_YEAR = 8736
-# 2029-07-01 to 2030-07-01 is 365 days.
-HOURS_PER_JULY_YEAR = 8760
 JULY = datetime(2029, 7, 1)
 JANUARY = datetime(2030, 1, 1)
 
@@ -48,20 +46,6 @@ def test_january_start_matches_calendar_years() -> None:
     view = build_views(JANUARY, [table], granularity=TimeGranularity.YEAR, calendar_hours=HOURS_PER_ANTARES_YEAR)
 
     assert values_of(view) == approx({datetime(2030, 1, 1): sum(range(HOURS_PER_ANTARES_YEAR))})
-
-
-def test_second_year_starts_one_year_after_origin() -> None:
-    hours = HOURS_PER_JULY_YEAR + 24
-    table = make_hourly_simulation_table({"PROD": range(0, hours)})
-
-    view = build_views(JULY, [table], granularity=TimeGranularity.YEAR, calendar_hours=hours)
-
-    assert values_of(view) == approx(
-        {
-            datetime(2029, 7, 1): sum(range(HOURS_PER_JULY_YEAR)),
-            datetime(2030, 7, 1): sum(range(HOURS_PER_JULY_YEAR, hours)),
-        }
-    )
 
 
 def test_non_time_dependent_rows_do_not_move_year_origin() -> None:
