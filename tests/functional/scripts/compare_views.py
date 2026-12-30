@@ -4,7 +4,9 @@
 """Compare the Views of each pipeline with the legacy outputs, except known_differences.yml.
 
 Each view row is matched with the legacy value of the same view, location, metric, breakdown,
-granularity, date and scenario (MC year or statistic). A difference is of one of three kinds:
+granularity, date and scenario (MC year or statistic). The legacy values compared are those of the
+patterns of the view configs, whether GVB wrote the View file or not. A difference is of one of three
+kinds:
 
   value     both sides have the row and the values differ by more than the tolerance;
   missing   legacy prints a value, the view has no row (or a null value);
@@ -34,9 +36,11 @@ from typing import Any
 import polars as pl
 import yaml
 from legacy_outputs import read_legacy_outputs  # type: ignore[import-not-found]
+from view_configs import Pattern, read_patterns  # type: ignore[import-not-found]
 
 PIPELINES = ["simulator", "simulator-hybrid", "gemspy"]
-GRANULARITY = {"hour": "hourly", "day": "daily", "week": "weekly", "month": "monthly", "year": "annual"}
+# folder of the view configs, the same in each study (checked by check_studies.py)
+VIEW_CONFIGS = "legacy/views/view-configs"
 KEYS = ["view", "location", "metric", "breakdown", "granularity", "date", "scenario"]
 # the Views give a fraction, legacy a percentage
 PERCENTAGES = ["LOLP", "CONG_PROB_DIR", "CONG_PROB_INDIR"]
@@ -45,30 +49,45 @@ SELECTORS = ["view", "metric", "location", "breakdown", "granularity", "scenario
 FIELDS = {"pipeline", "kind", "reason", "cause", "varies", *SELECTORS}
 
 
-def normalise_breakdown(raw: str, location: str) -> str:
-    """'{(name,fr_thermal_ccgt)}' or '{(name,ccgt)}' -> 'name=ccgt', as in the legacy outputs."""
-    pairs = []
-    for key, value in re.findall(r"\(([^,()]+),([^()]*)\)", raw):
-        if key == "name":
-            value = re.sub(rf"^{location}_(thermal|renewable|short_term_storage|gems)_", "", value)
-        pairs.append(f"{key}={value}")
-    return ",".join(sorted(pairs))
+def normalise_breakdown(pairs: str, location: str) -> str:
+    """'name=fr_thermal_ccgt' -> 'name=ccgt', as in the legacy outputs."""
+    return re.sub(rf"(^|,)name={location}_(thermal|renewable|short_term_storage|gems)_", r"\1name=", pairs)
 
 
-def read_views(folder: Path) -> pl.DataFrame:
-    """Rows of every view file, with the keys of the legacy outputs. The digest views have the same
-    metrics as the area and link views, and are compared as such."""
+def breakdown_pairs(column: str) -> pl.Expr:
+    """Map {"name": "ccgt", "technology": "gas"} -> 'name=ccgt,technology=gas' (sorted keys)."""
+    entry = pl.element().struct
+    return (
+        pl.col(column)
+        .map.entries()
+        .list.eval(pl.concat_str(entry.field("key"), pl.lit("="), entry.field("value")))
+        .list.sort()
+        .list.join(",")
+        .fill_null("")
+    )
+
+
+def compared_view(view: str) -> str:
+    """The digest views have the same metrics as the area and link views, and are compared as such."""
+    return view.replace("view_digest_", "view_")
+
+
+def read_views(folder: Path, patterns: list[Pattern]) -> pl.DataFrame:
+    """Rows of every view file, with the keys of the legacy outputs."""
+    granularities = {p.file_stem: p.granularity for p in patterns}
     frames = []
     for path in sorted(folder.glob("*.parquet")):
-        view, pattern = path.stem.split("--")
+        if path.stem not in granularities:
+            raise ValueError(f"{path}: no such pattern in the view configs")
+        view = path.stem.split("--")[0]
         frames.append(
             pl.read_parquet(path).select(
                 pl.lit(path.stem).alias("file"),
-                pl.lit(view.replace("view_digest_", "view_")).alias("view"),
+                pl.lit(compared_view(view)).alias("view"),
                 pl.col("metric_location").alias("location"),
                 pl.col("metric_id").alias("metric"),
-                pl.col("breakdown_properties").fill_null("").alias("breakdown"),
-                pl.lit(GRANULARITY[pattern.split("_")[0]]).alias("granularity"),
+                breakdown_pairs("breakdown_properties").alias("breakdown"),
+                pl.lit(granularities[path.stem]).alias("granularity"),
                 pl.col("view_date").cast(pl.Datetime("us")).alias("date"),
                 pl.coalesce(pl.col("scenario_stat").cast(pl.String), pl.col("scenario_id").cast(pl.String)).alias(
                     "scenario"
@@ -94,13 +113,18 @@ def read_views(folder: Path) -> pl.DataFrame:
     )
 
 
-def compare(pipeline: str, legacy: pl.DataFrame, views: pl.DataFrame) -> pl.DataFrame:
+def compare(pipeline: str, legacy: pl.DataFrame, views: pl.DataFrame, patterns: list[Pattern]) -> pl.DataFrame:
     """One row per view row or legacy value, with `kind`: value, missing, extra, not_printed, or null
-    when they match."""
-    produced = views.select("view", "granularity", _per_year().alias("per_year")).unique()
+    when they match. The legacy values expected are those of the patterns of the view configs, so that
+    a View file that GVB does not write gives `missing` differences."""
+    requested = pl.DataFrame(
+        [(compared_view(p.view), p.granularity, p.per_year) for p in patterns],
+        schema={"view": pl.String, "granularity": pl.String, "per_year": pl.Boolean},
+        orient="row",
+    ).unique()
     expected = (
         legacy.with_columns(_per_year().alias("per_year"))
-        .join(produced, on=["view", "granularity", "per_year"], how="semi")
+        .join(requested, on=["view", "granularity", "per_year"], how="semi")
         .drop("per_year")
     )
     printed = expected.select("view", "location", "metric", "granularity", "scenario").unique()
@@ -151,13 +175,14 @@ def load_known_differences(path: Path) -> list[dict[str, Any]]:
 
 def apply_known_differences(
     differences: pl.DataFrame, entries: list[dict[str, Any]], pipelines: list[str]
-) -> tuple[pl.DataFrame, list[str]]:
-    """Adds `causes` (null: in no entry) and returns the messages of the entries to clean up."""
+) -> tuple[pl.DataFrame, list[str], list[str]]:
+    """Adds `causes` (null: in no entry). Returns the messages of the entries to clean up, and of the
+    metrics of `varies: true` entries that matched no difference in this run (not an error)."""
     # `scenario` of an entry: a statistic, or `year` for the values of each MC year
     rows = differences.with_columns(
         pl.when(_per_year()).then(pl.lit("year")).otherwise(pl.col("scenario")).alias("entry_scenario")
     )
-    columns, obsolete = [], []
+    columns, obsolete, unmatched = [], [], []
     for number, entry in enumerate(entries, start=1):
         listed = as_list(entry["pipeline"])
         selected = [p for p in pipelines if p in listed or "all" in listed]
@@ -170,7 +195,11 @@ def apply_known_differences(
                 mask &= pl.col(column).is_in(as_list(entry[field]))
         cause = entry.get("cause", f"entry {number}")
         columns.append(pl.when(mask).then(pl.lit(cause)).alias(f"entry_{number}"))
-        if not entry.get("varies", False):
+        if entry.get("varies", False):
+            matched = set(rows.filter(mask)["metric"])
+            if gone := [m for m in as_list(entry["metric"]) if m not in matched]:
+                unmatched.append(f"entry {number} ({cause}): no difference for {', '.join(gone)}")
+        else:
             # each metric must still differ for each value listed in the other fields
             matching = rows.filter(mask)
             wanted = {f: as_list(entry[f]) for f in ("kind", *SELECTORS) if f in entry} | {"pipeline": selected}
@@ -187,7 +216,7 @@ def apply_known_differences(
         rows = rows.with_columns(pl.when(causes.list.len() > 0).then(causes.list.join(", ")).alias("causes"))
     else:
         rows = rows.with_columns(pl.lit(None, dtype=pl.String).alias("causes"))
-    return rows.drop(*names, "entry_scenario"), obsolete
+    return rows.drop(*names, "entry_scenario"), obsolete, unmatched
 
 
 def summarise(compared: pl.DataFrame, differences: pl.DataFrame) -> pl.DataFrame:
@@ -211,13 +240,20 @@ def main(study: Path, work: Path, use_reference: bool) -> int:
     status = 0
     if "simulator" in pipelines:
         run = read_legacy_outputs(work / "simulator")
-        changed = run.join(legacy, on=[*KEYS, "legacy_value"], how="anti").height + legacy.height - run.height
+        changed = (
+            run.join(legacy, on=KEYS, how="full", coalesce=True)
+            .filter(~pl.col("legacy_value").eq_missing(pl.col("legacy_value_right")))
+            .height
+        )
         print(f"legacy outputs of this run: {changed} of {run.height} values differ from {reference}")
         if not use_reference:
             legacy = run
-    compared = pl.concat([compare(p, legacy, read_views(work / p / "views/output")) for p in pipelines])
+    patterns = read_patterns(study / VIEW_CONFIGS)
+    compared = pl.concat(
+        [compare(p, legacy, read_views(work / p / "views/output", patterns), patterns) for p in pipelines]
+    )
     entries = load_known_differences(study / "known_differences.yml")
-    differences, obsolete = apply_known_differences(
+    differences, obsolete, unmatched = apply_known_differences(
         compared.filter(pl.col("kind").is_in(["value", "missing", "extra"])), entries, pipelines
     )
     summary = summarise(compared, differences)
@@ -252,6 +288,9 @@ def main(study: Path, work: Path, use_reference: bool) -> int:
         status = 1
         print("\nENTRIES OF known_differences.yml TO CLEAN UP:")
         print("\n".join(obsolete))
+    if unmatched:
+        print("\nEntries with `varies: true` that matched no difference in this run (to review, not an error):")
+        print("\n".join(unmatched))
     print(f"details: {target}/summary.csv, {target}/differences.parquet")
     return status
 

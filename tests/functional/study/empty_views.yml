@@ -1,0 +1,8 @@
+# View files that GVB writes without any row, and why. Any other View file without row is an error.
+#
+# Fields: file (view id--pattern id), pipeline (simulator, simulator-hybrid, gemspy, all, or a list),
+# reason.
+
+- file: view_storage--month_ind
+  pipeline: all
+  reason: The filter of the pattern keeps `fr`, which has no short-term storage.
