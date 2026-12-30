@@ -1,0 +1,108 @@
+name: Functional tests
+
+# GVB on the Simulation Tables of Antares Simulator and GemsPy, compared with the legacy outputs of
+# Antares Simulator. See tests/functional/README.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "tests/functional/**"
+      - ".github/workflows/functional-tests.yml"
+  workflow_dispatch:
+    inputs:
+      antares-tag:
+        description: "Release tag of Antares Simulator, e.g. v10.3.0 (default: tests/functional/versions.json)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  functional-tests:
+    name: ${{ matrix.pipeline }}
+    runs-on: ubuntu-22.04
+    # only the simulator pipeline fails the workflow; the other two are for information
+    continue-on-error: ${{ !matrix.blocking }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pipeline: simulator
+            marker: simulator
+            blocking: true
+          - pipeline: simulator-hybrid
+            marker: simulator_hybrid
+            blocking: false
+          - pipeline: gemspy
+            marker: gemspy
+            blocking: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Antares Simulator version
+        id: antares
+        env:
+          INPUT_TAG: ${{ inputs.antares-tag }}
+        run: |
+          tag="${INPUT_TAG:-$(jq -r '."antares-simulator"' tests/functional/versions.json)}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "asset=antares-${tag#v}-Ubuntu-22.04.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "Antares Simulator $tag"
+
+      - name: Cache Antares Simulator
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/antares
+          key: antares-${{ steps.antares.outputs.asset }}
+
+      - name: Download Antares Simulator
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          TAG: ${{ steps.antares.outputs.tag }}
+          ASSET: ${{ steps.antares.outputs.asset }}
+        run: |
+          mkdir -p ~/antares
+          curl -fsSL "https://github.com/AntaresSimulatorTeam/Antares_Simulator/releases/download/$TAG/$ASSET" \
+            | tar xz -C ~/antares
+
+      - name: Locate antares-solver
+        run: |
+          solver="$(find ~/antares -path '*/bin/antares-solver' -type f | head -n 1)"
+          [[ -n "$solver" ]] || { echo "antares-solver not found in the release" >&2; exit 1; }
+          "$solver" --version | tail -n 1
+          echo "ANTARES_SOLVER=$solver" >> "$GITHUB_ENV"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: 0.13.7
+          enable-cache: true
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run the functional tests
+        env:
+          MARKER: ${{ matrix.marker }}
+        run: uv run pytest tests/functional -m "$MARKER" -v --basetemp="$RUNNER_TEMP/functional"
+
+      - name: Upload the outputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: functional-tests-${{ matrix.pipeline }}
+          path: |
+            ${{ runner.temp }}/functional/
+            !${{ runner.temp }}/functional/**/input/**
+            !${{ runner.temp }}/functional/**/reference-outputs/**
+          retention-days: 14
