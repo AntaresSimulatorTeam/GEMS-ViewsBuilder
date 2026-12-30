@@ -55,9 +55,9 @@ def cache_view_by_time_granularity(cls: type[T]) -> type[T]:
 class TimeAggregator(CreatePersistingView):
     _subdirectory = "time_aggregation"
 
-    def __init__(self, time_granularity: TimeGranularity, first_simulated_date: datetime | None = None) -> None:
+    def __init__(self, time_granularity: TimeGranularity, first_calendar_date: datetime | None = None) -> None:
         self._time_granularity = time_granularity
-        self._first_simulated_date = first_simulated_date
+        self._first_calendar_date = first_calendar_date
         super().__init__()
 
     def _output_time_granularity(self, metric_view: MetricView) -> TimeGranularity:
@@ -69,7 +69,7 @@ class TimeAggregator(CreatePersistingView):
         """
         logging.info(f"[{metric.id}] Aggregating temporally with operator {metric.time_operator.value}")
         aggreg_op = aggregate_into_column(metric.time_operator, "granular_metric_value")
-        date_column = date_column_into_time_granularity(self._time_granularity, self._first_simulated_date)
+        date_column = date_column_into_time_granularity(self._time_granularity, self._first_calendar_date)
 
         return (
             metric_view.lazy_data_frame()

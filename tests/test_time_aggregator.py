@@ -102,7 +102,7 @@ def test_truncation_groups_by_window(tmp_path: Path) -> None:
 
 
 def test_year_view_date_is_the_first_simulated_day(tmp_path: Path) -> None:
-    aggregator = TimeAggregator(TimeGranularity.YEAR, first_simulated_date=datetime(2029, 7, 4))
+    aggregator = TimeAggregator(TimeGranularity.YEAR, first_calendar_date=datetime(2029, 7, 4))
     rows = [
         (datetime(2029, 7, 4, 3, 0), 10.0),
         (datetime(2029, 12, 31, 23, 0), 20.0),

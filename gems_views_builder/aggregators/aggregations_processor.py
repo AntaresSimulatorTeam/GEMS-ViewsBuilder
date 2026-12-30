@@ -11,9 +11,9 @@ from gems_views_builder.metric_view import MetricView
 
 
 class AggregationProcessor:
-    def __init__(self, view_config: ViewConfig, first_simulated_date: datetime | None = None) -> None:
+    def __init__(self, view_config: ViewConfig, first_calendar_date: datetime | None = None) -> None:
         self.terms_aggregator = TermsAggregator()
-        self.aggregation_patterns = AggregationPatternList(view_config, first_simulated_date)
+        self.aggregation_patterns = AggregationPatternList(view_config, first_calendar_date)
 
     def run(self, metric_view: MetricView, metric: Metric) -> list[MetricView]:
         metric_view = self.terms_aggregator.run(metric_view, metric)

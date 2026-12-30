@@ -13,9 +13,9 @@ from gems_views_builder.metric_view import MetricView
 
 
 class PatternAggregator:
-    def __init__(self, pattern: AggregationPattern, first_simulated_date: datetime | None = None) -> None:
+    def __init__(self, pattern: AggregationPattern, first_calendar_date: datetime | None = None) -> None:
         self.pattern = pattern
-        self.time_aggregator = TimeAggregator(pattern.time_granularity, first_simulated_date)
+        self.time_aggregator = TimeAggregator(pattern.time_granularity, first_calendar_date)
         self.scenario_aggregator = ScenarioAggregator(pattern.scenario)
         self.columns_additioner = ColumnsAdditioner(pattern.scenario)
         self.location_filtering = LocationFiltering(pattern)
@@ -31,10 +31,10 @@ class PatternAggregator:
 
 
 class AggregationPatternList:
-    def __init__(self, view_config: ViewConfig, first_simulated_date: datetime | None = None) -> None:
+    def __init__(self, view_config: ViewConfig, first_calendar_date: datetime | None = None) -> None:
         self.aggregation_patterns: list[PatternAggregator] = []
         for pattern in view_config.aggregation_patterns:
-            self.aggregation_patterns.append(PatternAggregator(pattern, first_simulated_date))
+            self.aggregation_patterns.append(PatternAggregator(pattern, first_calendar_date))
 
     def run(self, metric_view: MetricView, metric: Metric) -> list[MetricView]:
         views: list[MetricView] = []
