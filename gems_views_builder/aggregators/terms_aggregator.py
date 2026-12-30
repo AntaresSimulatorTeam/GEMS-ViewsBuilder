@@ -37,8 +37,8 @@ class TermsAggregator(CreatePersistingView):
                     # Drop nulls if we have mixed groups
                     # Since here we could have mixed groups, we drop nulls
                     # This actually raises question do we really need to keep rows where we don't have value for absolute_time_index
-                    # Maybe we want to apply some default datum for this case? 
-                    # Question for discussion 
+                    # Maybe we want to apply some default datum for this case?
+                    # Question for discussion
                     pl.col("granular_date").drop_nulls().first(),
                 ]
             )
