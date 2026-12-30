@@ -24,7 +24,7 @@ from gems_views_builder.input_paths import InputPaths
 from gems_views_builder.loader import Loader
 from gems_views_builder.validation.input_paths_validator import InputPathsValidator
 from gems_views_builder.validation.input_validation import validate_input_data
-from gems_views_builder.view import ViewBuilder, ViewSinker, ViewSinkerFactory, accumulate_on_disk
+from gems_views_builder.view import View, ViewBuilder, ViewSinker, ViewSinkerFactory, accumulate_on_disk
 
 
 def load_and_validate_input_data(input_paths: InputPaths) -> RawInputData:
@@ -39,24 +39,28 @@ def build_components_by_taxon(raw_input_data: RawInputData) -> dict[str, list[Co
     return group_components_by_taxon(components)
 
 
-def run_view_building_process(input_paths: InputPaths, view_sinker: ViewSinker) -> None:
+def run_view_building_process(input_paths: InputPaths, view_sinker: ViewSinker) -> list[View]:
     raw_input_data = load_and_validate_input_data(input_paths)
     populate_view_configs_with_metrics(raw_input_data.view_configs, raw_input_data.catalogs)
     components_by_taxon = build_components_by_taxon(raw_input_data)
 
     filtered_st = make_filtered_simulation_table(raw_input_data)
 
+    views: list[View] = []
     for view_config in raw_input_data.view_configs:
         supply_components_with_locations(components_by_taxon, view_config)
         view_building_input = create_view_building_input(filtered_st, view_config, components_by_taxon)
         view_builder = ViewBuilder(view_building_input)
         metric_views = view_builder.build()
-        accumulate_on_disk(metric_views, view_sinker)
+        views.extend(accumulate_on_disk(metric_views, view_sinker))
         # Drop this config's intermediate parquet files before the next config is built.
         del metric_views
 
+    logging.info("View building process successfully completed")
+    return views
 
-def main(argv: list[str] | None = None) -> None:
+
+def main(argv: list[str] | None = None) -> list[View]:
     args = build_parser().parse_args(argv)
     configure_logging(verbose=args.verbose, log_dir=args.log_dir)
 
@@ -70,11 +74,10 @@ def main(argv: list[str] | None = None) -> None:
         input_paths = InputPaths(args)
         InputPathsValidator(input_paths).validate()
         view_sinker = ViewSinkerFactory(args.output_dir, args.output_format).make()
-        run_view_building_process(input_paths, view_sinker)
+        views = run_view_building_process(input_paths, view_sinker)
+        return views
     except Exception as e:
         raise ValueError(f"View building failed: {e}") from e
-
-    logging.info(f"View successfully written to {view_sinker.output_path}")
 
 
 if __name__ == "__main__":

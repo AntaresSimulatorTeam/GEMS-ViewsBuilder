@@ -6,7 +6,14 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from gems_views_builder.view import CsvViewSinker, ParquetViewSinker, ViewSinker, ViewSinkerFactory
+from gems_views_builder.view import (
+    CsvViewSinker,
+    ParquetViewSinker,
+    View,
+    ViewInformation,
+    ViewSinker,
+    ViewSinkerFactory,
+)
 
 
 @pytest.mark.parametrize(
@@ -57,3 +64,20 @@ def test_parquet_view_sinker_keeps_breakdown_properties_as_map(tmp_path: Path) -
     # Assert
     assert view.dataframe.collect_schema()["breakdown_properties"] == pl.Map(pl.String, pl.String)
     assert len(view.dataframe.collect()["breakdown_properties"].to_list()) == 3
+
+
+@pytest.mark.parametrize("output_format", ["csv", "parquet"])
+def test_view_sinker_returns_output_path_and_row_count(tmp_path: Path, output_format: str) -> None:
+    # Arrange
+    sinker = ViewSinkerFactory(tmp_path, output_format).make()
+
+    # Act
+    view = sinker.sink(make_output_frame(), "view")
+
+    # Assert
+    assert view.view_information.output_path == tmp_path / f"view.{output_format}"
+    assert view.view_information.row_count == 3
+    assert view.view_information.output_path.exists()
+    assert view.dataframe.collect().height == 3
+    assert isinstance(view.view_information, ViewInformation)
+    assert isinstance(view, View)
