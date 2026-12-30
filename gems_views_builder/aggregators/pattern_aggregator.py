@@ -67,7 +67,7 @@ class AggregationPatternList:
             for pattern in finished_patterns:
                 # save result
                 views.append(pattern.result())
-                # pop it from pending to see to we have one more pattern for same time granularity
+                # pop it from pending to see do we have one more pattern for same time granularity
                 time_granularity = pending_patterns.pop(pattern)
 
                 # check if we have one more pattern for same time granularity
