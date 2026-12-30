@@ -89,12 +89,8 @@ CI (`CI` set), where they fail. The unit test workflow ignores `tests/functional
 | `test_views_match_legacy.py` | phase 2: the Views match the legacy outputs, except `known_differences.yml`; details in `<work>/comparison/<pipeline>/` |
 | `test_studies.py` | GVB inputs identical in the studies; every model used; weekly cost of `simulator-hybrid` and `gemspy` within 100 ppm of the legacy study |
 
-Two tests are expected failures (strict: they fail when the cause is fixed, to remove the marker):
-
-- the types of GemsPy's Simulation Tables (`Int64` instead of `UInt32`);
-- the columns of the View files: GVB adds a column `maintain_order` to the View files of the patterns by
-  year (`*_ind`), not to those with scenario statistics (`*_all`) (`select(..., maintain_order=True)` in
-  `time_aggregator.py`).
+One test is an expected failure (strict: it fails when the cause is fixed, to remove the marker): the
+types of GemsPy's Simulation Tables (`Int64` instead of `UInt32`).
 
 ### When a test fails
 
@@ -372,8 +368,6 @@ These pull requests and issues will change the results or the way to run. Update
 - GemsPy #395 (integer columns in `UInt32`): remove `convert_gemspy_tables.py`, its call in `run.sh` and the
   expected-failure marker of `test_columns_and_types_are_those_of_gvb` (the conversion script and the test
   say when);
-- GVB: the column `maintain_order` of the View files fixed: remove the expected-failure marker of
-  `test_view_columns`;
 - Antares Simulator 10.3.0 released: change the tag in `versions.json` (see [CI](#ci));
 - a single optimal solution in the studies: remove the `equivalent-optima` entries that no longer match, and
   make `simulator-hybrid` and `gemspy` fail the workflow (`blocking: true` in `functional-tests.yml`).
