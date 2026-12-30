@@ -15,13 +15,17 @@ from typing import Any
 
 import polars as pl
 
-from gems_views_builder.__main__ import build_components_by_taxon
+from gems_views_builder.__main__ import build_components_by_taxon, create_view_building_inputs
 from gems_views_builder.input.catalog import AggregOperatorType, Catalog, Metric, Term
 from gems_views_builder.input.component import supply_components_with_locations
 from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.view_building_input import create_view_building_input, make_filtered_simulation_table
 from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
+from gems_views_builder.parallelization.parallel_pattern_aggregator_executor import (
+    PatternsAggregatorParallelExecutor,
+)
+from gems_views_builder.parallelization.parallel_views_builder_executor import ParallelViewsBuilderExecutor
 from gems_views_builder.view import ParquetViewSinker, ViewBuilder, accumulate_on_disk
 from tests.e2e.utils import (
     build_raw_input_data,
@@ -70,9 +74,9 @@ def make_metrics() -> list[Metric]:
     return [load_metric, prod_metric]
 
 
-def make_view_config() -> ViewConfig:
+def make_view_config(view_config_id: str = "view_001") -> ViewConfig:
     return ViewConfig(
-        id="view_001",
+        id=view_config_id,
         location_taxonomy_category="balance",
         taxonomy_id="taxonomy",
         aggregation_patterns=PATTERNS,
@@ -92,10 +96,10 @@ def make_catalogs(metrics: list[Metric]) -> list[Catalog]:
     ]
 
 
-def build_input() -> RawInputData:
+def build_input(view_config_count: int = 1) -> RawInputData:
     system = make_system()
     metrics = make_metrics()
-    view_config = make_view_config()
+    view_configs = [make_view_config(f"view_{index:03d}") for index in range(1, view_config_count + 1)]
     catalogs = make_catalogs(metrics)
     rows = [
         ("loadX", "active_load", 0, T1, 10.0),
@@ -106,7 +110,7 @@ def build_input() -> RawInputData:
     return build_raw_input_data(
         system,
         TAXONOMY_CATEGORY_BY_MODEL,
-        view_config,
+        view_configs,
         [make_simulation_table(rows)],
         make_calendar(rows),
         catalogs=catalogs,
@@ -115,6 +119,15 @@ def build_input() -> RawInputData:
 
 def fetch_result_files(results_dir: Path) -> list[Path]:
     return list(results_dir.glob("*.parquet"))
+
+
+def read_sorted_results(results_dir: Path) -> dict[str, pl.DataFrame]:
+    results: dict[str, pl.DataFrame] = {}
+    for path in fetch_result_files(results_dir):
+        frame = pl.read_parquet(path)
+        sort_columns = [name for name, dtype in frame.schema.items() if not isinstance(dtype, pl.Map)]
+        results[path.stem] = frame.sort(sort_columns)
+    return results
 
 
 def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tmp_path: Path) -> None:
@@ -126,6 +139,7 @@ def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tm
     supply_components_with_locations(components_by_taxon, input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
     filtered_simulation_table = make_filtered_simulation_table(metric_structure_tables, input_data)
+    PatternsAggregatorParallelExecutor(1)
 
     # Act
     for view_config in input_data.view_configs:
@@ -150,3 +164,29 @@ def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tm
     assert set(result["view_001--hourly_pattern_002"]["scenario_aggregation"].to_list()) == {True}
     assert set(result["view_001--monthly_pattern_001"]["metric_id"].to_list()) == {"LOAD", "PROD"}
     assert set(result["view_001--monthly_pattern_001"]["scenario_aggregation"].to_list()) == {False}
+
+
+def test_parallel_view_building_will_produce_the_same_results_with_different_number_of_workers(tmp_path: Path) -> None:
+    # Arrange
+    input_data = build_input(view_config_count=2)
+    components_by_taxon = build_components_by_taxon(input_data)
+    supply_components_with_locations(components_by_taxon, input_data.view_configs)
+    metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
+    filtered_simulation_table = make_filtered_simulation_table(metric_structure_tables, input_data)
+    PatternsAggregatorParallelExecutor(1)
+
+    # Act
+    results_by_num_workers: dict[int, dict[str, pl.DataFrame]] = {}
+    for num_workers in (1, 2):
+        results_dir = tmp_path / f"workers_{num_workers}"
+        results_dir.mkdir()
+        view_building_inputs = create_view_building_inputs(
+            filtered_simulation_table, input_data.view_configs, metric_structure_tables
+        )
+        ParallelViewsBuilderExecutor(view_building_inputs, ParquetViewSinker(results_dir)).execute(num_workers)
+        results_by_num_workers[num_workers] = read_sorted_results(results_dir)
+
+    # Assert
+    assert results_by_num_workers[1].keys() == results_by_num_workers[2].keys()
+    for result_name, sequential_result in results_by_num_workers[1].items():
+        assert sequential_result.equals(results_by_num_workers[2][result_name])

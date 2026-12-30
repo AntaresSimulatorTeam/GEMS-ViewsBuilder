@@ -27,6 +27,9 @@ from gems_views_builder.input.view_building_input import create_view_building_in
 from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
 from gems_views_builder.metric_view import MetricView
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
+from gems_views_builder.parallelization.parallel_pattern_aggregator_executor import (
+    PatternsAggregatorParallelExecutor,
+)
 from gems_views_builder.view import ViewBuilder
 from tests.e2e.utils import (
     build_raw_input_data,
@@ -114,7 +117,7 @@ def build_input() -> RawInputData:
     return build_raw_input_data(
         system,
         TAXONOMY_CATEGORY_BY_MODEL,
-        view_config,
+        [view_config],
         [make_simulation_table(SIMULATION_ROWS)],
         make_calendar(SIMULATION_ROWS),
         catalogs=catalogs,
@@ -178,6 +181,7 @@ def test_extra_locations_values_in_final_metric_views() -> None:
     supply_components_with_locations(components_by_taxon, input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
     filtered_simulation_table = make_filtered_simulation_table(metric_structure_tables, input_data)
+    PatternsAggregatorParallelExecutor(1)
 
     # Act
     views = []
