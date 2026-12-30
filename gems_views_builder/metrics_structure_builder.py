@@ -26,7 +26,7 @@ class MetricStructureTableBuilder:
                 ):
                     location_component = c.location(term.location_port, self.view_config.location_taxonomy_category)
                     locations = [location_component.id] + location_component.match_extra_locations(
-                        self.view_config.extra_locations
+                        self.view_config.extra_locations, self.view_config.id
                     )
                     breakdown_prop = c.format_breakdown_properties(metric.breakdown)
                     rows.extend(make_row(metric.id, term, c, location, breakdown_prop) for location in locations)

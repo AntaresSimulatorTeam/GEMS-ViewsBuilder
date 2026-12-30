@@ -118,7 +118,7 @@ def test_located_component_emits_primary_and_extra_locations() -> None:
 
     # Assert
     assert rows["component"].to_list() == ["some-prod", "some-prod", "some-prod", "some-prod"]
-    assert rows["metric_location"].to_list() == ["balance-node", "France", "IleDeFrance", "Downtown"]
+    assert set(rows["metric_location"].to_list()) == {"balance-node", "France", "IleDeFrance", "Downtown"}
 
 
 def test_no_extra_locations_keeps_primary_only() -> None:
@@ -171,4 +171,4 @@ def test_partial_extra_locations_emits_only_present_ones() -> None:
     locations = table.dataframe.collect()["metric_location"].to_list()
 
     # Assert
-    assert locations == ["balance-node", "France", "La Defense"]
+    assert set(locations) == {"balance-node", "France", "La Defense"}
