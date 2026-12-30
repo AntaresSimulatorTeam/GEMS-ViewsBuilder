@@ -5,8 +5,8 @@ Studies, reference results and known differences for
 GEMS-ViewsBuilder (GVB) on what Antares Simulator and GemsPy really write, with the production GVB
 inputs, and compare the Views with the legacy outputs of Antares Simulator.
 
-The pytest files (`conftest.py`, `test_*.py`) are not written yet; `scripts/run.sh` does the same work from
-the command line.
+The tests are run with pytest (see [Tests](#tests)); `scripts/run.sh` does the same work from the command
+line.
 
 One power system, written three times:
 
@@ -41,7 +41,9 @@ for the three pipelines.
 │   ├── convert_gemspy_tables.py  GemsPy's Simulation Tables in the column types of GVB
 │   ├── legacy_outputs.py         reader of the legacy outputs
 │   └── view_configs.py           reader of the patterns of the view configs
-└── generation/                   how study/ was made; not needed to run
+├── generation/                   how study/ was made; not needed to run
+├── conftest.py                   runs each pipeline once per session, on a copy of scripts/ and study/
+└── test_*.py                     the tests, see below
 ```
 
 Each study is self-contained: it has all the inputs of its pipeline, and can be run or copied alone. The
@@ -59,7 +61,33 @@ Changes from the layout proposed in the issue:
 | The taxonomy of `gems` is in `input/`, not in `views/` | GemsPy refuses the library without it, and GVB reads the same file |
 | More fields in `known_differences.yml` | See [Known differences](#known-differences) |
 
-## Run
+## Tests
+
+```bash
+export ANTARES_SOLVER=<antares-solver>     # without it, the simulator pipelines are skipped
+uv run pytest tests/functional             # the three pipelines, about 40 s
+uv run pytest tests/functional -m gemspy   # one pipeline: simulator, simulator_hybrid or gemspy
+```
+
+Each pipeline runs once per session, with `scripts/run.sh`, on a copy of `scripts/` and `study/` in a
+temporary folder: the repository is not changed. The pipelines that the selected tests need start at the
+same time. Without Antares Simulator, the tests of `simulator` and `simulator-hybrid` are skipped, except in
+CI (`CI` set), where they fail. The unit test workflow ignores `tests/functional`.
+
+| File | Checks, per pipeline |
+|---|---|
+| `test_simulation_tables.py` | the Simulation Tables as written by the producer: columns and types of GVB's schema, no empty required value, each scenario in one table |
+| `test_gvb_runs.py` | phase 1: producer and GVB succeed; the View files of the view configs; their columns |
+| `test_views_match_legacy.py` | phase 2: the Views match the legacy outputs, except `known_differences.yml`; details in `<work>/comparison/<pipeline>/` |
+| `test_studies.py` | GVB inputs identical in the studies; every model used; weekly cost of `simulator-hybrid` and `gemspy` within 100 ppm of the legacy study |
+
+Two tests are expected failures (strict: they fail when the cause is fixed, to remove the marker):
+
+- the types of GemsPy's Simulation Tables (`Int64` instead of `UInt32`);
+- the columns of the View files: GVB adds a column `maintain_order` (`select(..., maintain_order=True)` in
+  `time_aggregator.py`).
+
+## Run from the command line
 
 Requirements:
 
@@ -93,6 +121,8 @@ Simulator) to a study, both ignored by git; the Views are in `output/<run>/views
 - the GVB inputs are not identical in the three studies;
 - a library model has no component, or a weekly cost is more than 100 ppm away from the legacy study;
 - a difference is not in `known_differences.yml`, or an entry of this file no longer matches one.
+
+With `CHECKS=0`, `run.sh` only runs the pipelines: this is how the tests use it.
 
 Results: `work/comparison/summary.csv` (one row per pipeline, view and metric) and
 `work/comparison/differences.parquet` (every difference, with its cause). Expected result:

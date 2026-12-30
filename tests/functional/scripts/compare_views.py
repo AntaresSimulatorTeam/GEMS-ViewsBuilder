@@ -30,6 +30,7 @@ Usage: python compare_views.py <study folder> <work folder of run.sh> [--referen
 import argparse
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -233,21 +234,64 @@ def summarise(compared: pl.DataFrame, differences: pl.DataFrame) -> pl.DataFrame
     return counts.join(causes, on=by, how="left").with_columns(pl.col("not_listed").fill_null(0)).sort(by)
 
 
-def main(study: Path, work: Path, use_reference: bool) -> int:
-    pipelines = [p for p in PIPELINES if (work / p).is_dir()]
-    reference = study / "legacy/reference-outputs"
-    legacy = read_legacy_outputs(reference)
-    status = 0
-    if "simulator" in pipelines:
-        run = read_legacy_outputs(work / "simulator")
-        changed = (
-            run.join(legacy, on=KEYS, how="full", coalesce=True)
-            .filter(~pl.col("legacy_value").eq_missing(pl.col("legacy_value_right")))
-            .height
+@dataclass
+class Comparison:
+    summary: pl.DataFrame  # one row per pipeline, view and metric
+    differences: pl.DataFrame  # every difference, with `causes` (null: in no entry)
+    obsolete: list[str]  # entries of known_differences.yml that no longer match a difference
+    unmatched: list[str]  # metrics of `varies: true` entries that matched no difference
+
+    def unlisted(self) -> pl.DataFrame:
+        """The differences that are in no entry, grouped."""
+        return (
+            self.differences.filter(pl.col("causes").is_null())
+            .group_by("pipeline", "kind", "view", "metric")
+            .agg(
+                pl.len().alias("rows"),
+                pl.col("gap").max().alias("max_gap"),
+                *(pl.col(c).unique().sort().str.join(",") for c in ("location", "breakdown", "granularity")),
+            )
+            .sort("pipeline", "kind", "view", "metric")
         )
-        print(f"legacy outputs of this run: {changed} of {run.height} values differ from {reference}")
-        if not use_reference:
-            legacy = run
+
+    def report(self) -> str:
+        """The differences in no entry and the entries to clean up, empty if none."""
+        parts = []
+        if (unlisted := self.unlisted()).height:
+            with pl.Config(
+                tbl_rows=-1, tbl_cols=-1, tbl_width_chars=250, fmt_str_lengths=80, tbl_hide_dataframe_shape=True
+            ):
+                parts.append(f"DIFFERENCES NOT IN known_differences.yml:\n{unlisted}")
+        if self.obsolete:
+            parts.append("ENTRIES OF known_differences.yml TO CLEAN UP:\n" + "\n".join(self.obsolete))
+        return "\n\n".join(parts)
+
+    def write(self, target: Path) -> None:
+        target.mkdir(parents=True, exist_ok=True)
+        self.summary.write_csv(target / "summary.csv")
+        self.differences.write_parquet(target / "differences.parquet")
+
+
+def reference_outputs(study: Path, work: Path, use_reference: bool) -> pl.DataFrame:
+    """The legacy outputs to compare with: those of the Simulator run of the work folder, if any and
+    unless `use_reference`, otherwise the committed ones. Prints how many values the run changes."""
+    reference = study / "legacy/reference-outputs"
+    legacy: pl.DataFrame = read_legacy_outputs(reference)
+    if not (work / "simulator").is_dir():
+        return legacy
+    run: pl.DataFrame = read_legacy_outputs(work / "simulator")
+    changed = (
+        run.join(legacy, on=KEYS, how="full", coalesce=True)
+        .filter(~pl.col("legacy_value").eq_missing(pl.col("legacy_value_right")))
+        .height
+    )
+    print(f"legacy outputs of this run: {changed} of {run.height} values differ from {reference}")
+    return legacy if use_reference else run
+
+
+def compare_pipelines(study: Path, work: Path, pipelines: list[str], use_reference: bool = False) -> Comparison:
+    """Compare the Views of the pipelines with the legacy outputs, and apply known_differences.yml."""
+    legacy = reference_outputs(study, work, use_reference)
     patterns = read_patterns(study / VIEW_CONFIGS)
     compared = pl.concat(
         [compare(p, legacy, read_views(work / p / "views/output", patterns), patterns) for p in pipelines]
@@ -256,43 +300,28 @@ def main(study: Path, work: Path, use_reference: bool) -> int:
     differences, obsolete, unmatched = apply_known_differences(
         compared.filter(pl.col("kind").is_in(["value", "missing", "extra"])), entries, pipelines
     )
-    summary = summarise(compared, differences)
-    target = work / "comparison"
-    target.mkdir(exist_ok=True)
-    summary.write_csv(target / "summary.csv")
-    differences.write_parquet(target / "differences.parquet")
+    return Comparison(summarise(compared, differences), differences, obsolete, unmatched)
 
+
+def main(study: Path, work: Path, use_reference: bool) -> int:
+    pipelines = [p for p in PIPELINES if (work / p).is_dir()]
+    comparison = compare_pipelines(study, work, pipelines, use_reference)
+    target = work / "comparison"
+    comparison.write(target)
     for pipeline in pipelines:
-        part, listed = summary.filter(pipeline=pipeline), differences.filter(pipeline=pipeline)
+        part = comparison.summary.filter(pipeline=pipeline)
+        listed = comparison.differences.filter(pipeline=pipeline)
         print(
             f"{pipeline}: {part['compared'].sum()} values compared, {listed.height} differences, "
             f"{part['not_listed'].sum()} not in known_differences.yml"
         )
-    unknown = differences.filter(pl.col("causes").is_null())
-    if unknown.height:
-        status = 1
-        print("\nDIFFERENCES NOT IN known_differences.yml:")
-        with pl.Config(
-            tbl_rows=-1, tbl_cols=-1, tbl_width_chars=250, fmt_str_lengths=80, tbl_hide_dataframe_shape=True
-        ):
-            print(
-                unknown.group_by("pipeline", "kind", "view", "metric")
-                .agg(
-                    pl.len().alias("rows"),
-                    pl.col("gap").max().alias("max_gap"),
-                    *(pl.col(c).unique().sort().str.join(",") for c in ("location", "breakdown", "granularity")),
-                )
-                .sort("pipeline", "kind", "view", "metric")
-            )
-    if obsolete:
-        status = 1
-        print("\nENTRIES OF known_differences.yml TO CLEAN UP:")
-        print("\n".join(obsolete))
-    if unmatched:
+    if report := comparison.report():
+        print(f"\n{report}")
+    if comparison.unmatched:
         print("\nEntries with `varies: true` that matched no difference in this run (to review, not an error):")
-        print("\n".join(unmatched))
+        print("\n".join(comparison.unmatched))
     print(f"details: {target}/summary.csv, {target}/differences.parquet")
-    return status
+    return 1 if report else 0
 
 
 if __name__ == "__main__":
