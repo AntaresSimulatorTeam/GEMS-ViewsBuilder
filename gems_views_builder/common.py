@@ -45,7 +45,7 @@ def sink_to_parquet(dataframe: LazyFrame, path: Path) -> None:
 
 def chunk_id_file_path(args: FileProviderArgs) -> str:
     chunk_id = args.partition_keys["chunk_id"][0]
-    return f"filtered_simulation_table_chunk_{chunk_id}.parquet"
+    return f"{chunk_id}/filtered_simulation_table_chunk_{chunk_id}.parquet"
 
 
 def sink_by_chunk_id(simulation_table: pl.LazyFrame, path: Path) -> None:

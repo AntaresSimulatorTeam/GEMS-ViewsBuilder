@@ -1,10 +1,12 @@
 # Copyright 2026, RTE (https://www.rte-france.com)
 # SPDX-License-Identifier: MPL-2.0
 
+import atexit
 import logging
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from shutil import rmtree
 
 import polars as pl
 
@@ -57,8 +59,8 @@ class PersistentSimulationTable(SimulationTable):
     file_path: Path
 
     def __del__(self) -> None:
-        logging.debug(f"Cleaning filtered simulation table {self.file_path}")
-        self.file_path.unlink(missing_ok=True)
+        logging.debug(f"Cleaning filtered simulation table directory {self.file_path.parent}")
+        rmtree(self.file_path.parent, ignore_errors=True)
 
 
 def load_simulation_tables(simulation_tables: list[Path]) -> list[SimulationTable]:
@@ -130,12 +132,11 @@ def attach_granular_dates(simulation_table: pl.LazyFrame, calendar: Calendar) ->
 
 
 def split_simulation_table_into_chunks(final_st: pl.LazyFrame) -> dict[int, PersistentSimulationTable]:
-    intermediate_dir = Path(tempfile.mkdtemp())
-    sink_by_chunk_id(final_st, intermediate_dir)
+    chunks_dir = Path(tempfile.mkdtemp())
+    atexit.register(rmtree, chunks_dir, True)
+    sink_by_chunk_id(final_st, chunks_dir)
     simulation_table_chunks = dict[int, PersistentSimulationTable]()
-
-    for path in intermediate_dir.glob("filtered_simulation_table_chunk_*.parquet"):
+    for path in chunks_dir.glob("*/filtered_simulation_table_chunk_*.parquet"):
         chunk_id = int(path.stem.split("_")[-1])
         simulation_table_chunks[chunk_id] = PersistentSimulationTable(dataframe=pl.scan_parquet(path), file_path=path)
-
     return simulation_table_chunks
