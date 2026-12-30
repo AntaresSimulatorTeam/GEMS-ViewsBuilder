@@ -36,8 +36,9 @@ def test_view_files(study: Path, work: Path, pipeline: str) -> None:
 
 @pytest.mark.xfail(
     strict=True,
-    reason="GVB writes a column `maintain_order` in every View file: time_aggregator.py passes "
-    "maintain_order=True to select(), which makes it a column. Remove this marker when fixed.",
+    reason="GVB writes a column `maintain_order` in the View files of the patterns by year: "
+    "time_aggregator.py passes maintain_order=True to select(), which makes it a column. Remove this "
+    "marker when fixed.",
 )
 @pytest.mark.usefixtures("run")
 def test_view_columns(work: Path, pipeline: str) -> None:

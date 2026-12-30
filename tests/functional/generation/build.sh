@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rebuild study/{legacy,hybrid,gems}. known_differences.yml is written by hand and is not touched.
+# Rebuild study/{legacy,hybrid,gems}. known_differences.yml and empty_views.yml are written by hand and
+# are not touched.
 # The outputs of the previous runs (study/*/output) are removed with the old studies.
 # Not needed to run the studies: scripts/run.sh uses the files of study/ as they are.
 #

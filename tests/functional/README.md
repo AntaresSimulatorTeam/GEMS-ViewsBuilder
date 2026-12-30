@@ -1,4 +1,4 @@
-# Reference study for the functional tests
+# Functional tests
 
 Studies, reference results and known differences for
 [GEMS-ViewsBuilder#251](https://github.com/AntaresSimulatorTeam/GEMS-ViewsBuilder/issues/251): run
@@ -17,7 +17,15 @@ One power system, written three times:
 | `gemspy` | `study/gems` | GemsPy | the full GEMS version |
 
 The reference results are the legacy outputs (`economy/mc-ind`, `economy/mc-all`) of `study/legacy`,
-for the three pipelines.
+for the three pipelines:
+
+- when the `simulator` pipeline runs, the Views are compared with the legacy outputs of **this run**, so
+  that GVB is compared with results of the same solve. The comparison prints how many of these values
+  differ from the committed ones, `study/legacy/reference-outputs/`; it does not fail on it;
+- otherwise, when no `simulator` run is available (without Antares Simulator, or `run.sh gemspy`), the
+  Views are compared with `study/legacy/reference-outputs/`.
+
+`compare_views.py --reference` always uses the committed outputs.
 
 ## Contents
 
@@ -84,8 +92,31 @@ CI (`CI` set), where they fail. The unit test workflow ignores `tests/functional
 Two tests are expected failures (strict: they fail when the cause is fixed, to remove the marker):
 
 - the types of GemsPy's Simulation Tables (`Int64` instead of `UInt32`);
-- the columns of the View files: GVB adds a column `maintain_order` (`select(..., maintain_order=True)` in
+- the columns of the View files: GVB adds a column `maintain_order` to the View files of the patterns by
+  year (`*_ind`), not to those with scenario statistics (`*_all`) (`select(..., maintain_order=True)` in
   `time_aggregator.py`).
+
+### When a test fails
+
+The failure message says what differs; the details are in the temporary folder of the session (in CI, the
+artifact of the job).
+
+| Failing test | Look at | Then |
+|---|---|---|
+| `test_pipeline_runs` | the end of the log of the pipeline, in the message | a failure of the producer, of GVB, or the Simulator writes other view configs than the committed ones: fix the cause |
+| `test_columns_and_types_are_those_of_gvb`, `test_required_columns_have_values`, `test_one_table_per_scenario` | the column, type or scenario in the message | the producer changed its Simulation Tables: adapt GVB or report it to the producer |
+| `test_view_files` | the missing, unexpected or empty View files in the message | a GVB regression, or a change of the view configs (update `empty_views.yml` if a file is empty on purpose) |
+| `test_views_match_legacy_outputs` | the table of differences in no entry, and `comparison/<pipeline>/differences.parquet` (every difference, with its cause) | see below |
+| `test_same_weekly_cost_as_the_legacy_study`, `test_every_model_has_a_component`, `test_gvb_inputs_identical_in_the_studies` | the message | the studies no longer describe the same problem, or a copy of the GVB inputs was changed alone |
+| an expected failure that passes (`XPASS(strict)`) | the reason of the marker | the cause is fixed: remove the marker (see [Changes to expect](#changes-to-expect)) |
+
+For a difference with the legacy outputs, decide where it comes from:
+
+- **GVB** (the `simulator` pipeline is the strict check): a regression, fix GVB. Do not add an entry;
+- **a new version of Antares Simulator or GemsPy**, or a change of the study: if the new values are right,
+  add an entry to `known_differences.yml`, with the cause and the issue;
+- **an upstream fix**: the entry of the difference that disappeared is listed under *entries to clean up*;
+  remove it, or the values it no longer needs.
 
 ### CI
 
@@ -122,7 +153,7 @@ Requirements:
 ```bash
 export ANTARES_SOLVER=<antares-solver>
 export GVB=<GVB env>/bin/gems-views-builder GEMSPY=<GVB env>/bin/gemspy PYTHON=<GVB env>/bin/python
-scripts/run.sh                    # the three pipelines, about 1 min
+scripts/run.sh                    # the three pipelines, less than 1 min
 scripts/run.sh simulator          # one of them
 ```
 
@@ -135,9 +166,10 @@ Simulator) to a study, both ignored by git; the Views are in `output/<run>/views
 
 - a producer or GVB fails (`work/<pipeline>.log`);
 - a View file of the view configs is missing, or has no row and is not in `empty_views.yml`;
-- the Simulator writes other view configs than those of `views/view-configs/`;
+- a view config that the Simulator writes differs from the one of `views/view-configs/`;
 - the GVB inputs are not identical in the three studies;
-- a library model has no component, or a weekly cost is more than 100 ppm away from the legacy study;
+- a library model has no component (except those listed in `check_studies.py`), or a weekly cost is more
+  than 100 ppm away from the legacy study;
 - a difference is not in `known_differences.yml`, or an entry of this file no longer matches one.
 
 With `CHECKS=0`, `run.sh` only runs the pipelines: this is how the tests use it.
@@ -204,7 +236,7 @@ The generated studies are versioned, and CI must not generate them: the referenc
 the version of the Simulator under test. After a change in `generation/` or a new version of the converter,
 rebuild, check with `run.sh` and commit `study/` in the same pull request.
 
-`generation/build.sh` rebuilds `study/`, except `known_differences.yml`, in about 30 s. It also
+`generation/build.sh` rebuilds `study/`, except `known_differences.yml` and `empty_views.yml`, in about 30 s. It also
 removes the outputs of the previous runs. It needs the environment of the
 [converter](https://github.com/AntaresSimulatorTeam/AntaresLegacyModels-to-GEMS-Converter) (`main`
 f225558, with antares_craft 0.21.0) and `antares-solver`:
@@ -319,8 +351,8 @@ this list, the studies need a single optimal solution (e.g. a small cost on the 
   up the clusters of the same name in a district (`ccgt` of `fr`, `be` and `de` in one row of `europe`).
 - **Empty view.** `view_storage--month_ind` has no row: its filter keeps `fr`, which has no storage. It
   is listed in `study/empty_views.yml`.
-- **`scenario_id`** has the integer type of the Simulation Table (`UInt32` or `Int64`): cast before
-  concatenating views. The column order differs between `*_ind` and `*_all` files.
+- **`scenario_id`** has the integer type of the Simulation Table, `UInt32` (GemsPy's tables are converted
+  first). The column order differs between `*_ind` and `*_all` files.
 - **Districts** are in `metric_location` with the areas, in the cluster views too, where legacy prints
   nothing.
 - **Percentages.** `LOLP` and `CONG_PROB_*` are fractions in the Views and percentages in legacy.
@@ -329,11 +361,19 @@ this list, the studies need a single optimal solution (e.g. a small cost on the 
 
 ## Changes to expect
 
-These open pull requests and issues will change the results or the way to run. Update the study,
+These pull requests and issues will change the results or the way to run. Update the study,
 `known_differences.yml` or this file when they are released:
 
 - Antares_Simulator #4117 (link ids `be@fr`: the links of the GEMS study must then be renamed the same way, in
-  `build_gems_study.py`), #4115 (calendar), #4123 (must-run clusters);
+  `build_gems_study.py`) and #4115 (calendar), both merged and in v10.3.0-rc7, not in the rc5 used here;
+  #4123 (must-run clusters);
 - converter #170 (`thermal_fast`; the GEMS study can then use it), #186 (renamed library fields) and #231 (ids
   and `name` of the Simulator: `build_gems_study.py` then stops, remove the two manual steps);
-- GemsPy #395 (integer columns in `UInt32`): remove `convert_gemspy_tables.py` and its call in `run.sh`.
+- GemsPy #395 (integer columns in `UInt32`): remove `convert_gemspy_tables.py`, its call in `run.sh` and the
+  expected-failure marker of `test_columns_and_types_are_those_of_gvb` (the conversion script and the test
+  say when);
+- GVB: the column `maintain_order` of the View files fixed: remove the expected-failure marker of
+  `test_view_columns`;
+- Antares Simulator 10.3.0 released: change the tag in `versions.json` (see [CI](#ci));
+- a single optimal solution in the studies: remove the `equivalent-optima` entries that no longer match, and
+  make `simulator-hybrid` and `gemspy` fail the workflow (`blocking: true` in `functional-tests.yml`).
