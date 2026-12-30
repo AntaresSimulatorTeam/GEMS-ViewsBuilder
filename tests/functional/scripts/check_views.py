@@ -26,24 +26,30 @@ def expected_empty(study: Path, pipeline: str) -> set[str]:
     return {file for file, pipelines in listed if pipeline in pipelines or "all" in pipelines}
 
 
-def check(study: Path, work: Path) -> int:
+def view_file_problems(study: Path, work: Path, pipeline: str) -> list[str]:
+    """What differs from the expected View files of a pipeline; empty if nothing."""
     expected = {p.file_stem for p in read_patterns(study / VIEW_CONFIGS)}
+    empty_expected = expected_empty(study, pipeline)
+    folder = work / pipeline / "views/output"
+    written = {p.stem: p for p in folder.glob("*.parquet")}
+    empty = {stem for stem, path in written.items() if pl.scan_parquet(path).select(pl.len()).collect().item() == 0}
+    return [
+        *(f"missing: {stem}" for stem in sorted(expected - written.keys())),
+        *(f"not in the view configs: {stem}" for stem in sorted(written.keys() - expected)),
+        *(f"no row: {stem}" for stem in sorted(empty - empty_expected)),
+        *(f"has rows, listed in empty_views.yml: {stem}" for stem in sorted(empty_expected - empty)),
+    ]
+
+
+def check(study: Path, work: Path) -> int:
     status = 0
     for pipeline in [p for p in PIPELINES if (work / p).is_dir()]:
         folder = work / pipeline / "views/output"
-        written = {p.stem: p for p in folder.glob("*.parquet")}
-        empty = {stem for stem, path in written.items() if pl.scan_parquet(path).select(pl.len()).collect().item() == 0}
-        problems = [
-            *(f"missing: {stem}" for stem in sorted(expected - written.keys())),
-            *(f"not in the view configs: {stem}" for stem in sorted(written.keys() - expected)),
-            *(f"no row: {stem}" for stem in sorted(empty - expected_empty(study, pipeline))),
-            *(f"has rows, listed in empty_views.yml: {s}" for s in sorted(expected_empty(study, pipeline) - empty)),
-        ]
-        if problems:
+        if problems := view_file_problems(study, work, pipeline):
             status = 1
             print(f"{pipeline}: View files not as expected in {folder}:\n  " + "\n  ".join(problems))
         else:
-            print(f"{pipeline}: {len(written)} View files, as in the view configs ({len(empty)} without row)")
+            print(f"{pipeline}: View files as in the view configs and empty_views.yml")
     return status
 
 

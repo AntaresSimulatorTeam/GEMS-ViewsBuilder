@@ -15,6 +15,7 @@
 #               output folder of this run
 #        STAGE  Simulator stage read by GVB. Only one, otherwise GVB adds the stages up. The last one,
 #               peak-shaving, gives the results of the legacy outputs.
+#        CHECKS 0: run the pipelines only, without the checks and the comparison (pytest runs them)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 STUDY="$HERE/study"
@@ -92,6 +93,7 @@ for pipeline in "${pipelines[@]}"; do
   fi
 done
 [[ $failed -eq 0 ]] || exit 1
+[[ "${CHECKS:-1}" == 0 ]] && exit 0
 
 status=0
 "$PYTHON" "$HERE/scripts/check_views.py" "$STUDY" "$WORK" || status=1

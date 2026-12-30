@@ -103,32 +103,54 @@ def weekly_cost(output: Path, pattern: str, excluded: set[str]) -> pl.DataFrame:
     )
 
 
+def system_file(study: Path, work: Path, name: str) -> Path:
+    """The system that GVB reads: the GEMS study's own, or the one that the Simulator writes."""
+    if name == "gems":
+        return study / "gems/input/system.yml"
+    return work / PIPELINES[name] / "views/input/system-for-views.yml"
+
+
+def unexpected_missing_models(study: Path, work: Path, name: str) -> tuple[Counter[str], list[str]]:
+    """Number of components per model, and the models of the library without component and not in
+    EXPECTED."""
+    library = yaml.safe_load((study / "legacy" / SHARED["legacy"]["library"]).read_text())["library"]
+    counts = Counter(component_models(system_file(study, work, name)).values())
+    missing = [m["id"] for m in library["models"] if m["id"] not in counts and (name, m["id"]) not in EXPECTED]
+    return counts, missing
+
+
+def weekly_cost_gap(study: Path, work: Path, name: str) -> float:
+    """Largest gap, in ppm, between the weekly cost of a study and that of the legacy study."""
+
+    def cost(study_name: str) -> pl.DataFrame:
+        models = component_models(system_file(study, work, study_name))
+        must_run = {c for c, model in models.items() if model == MUST_RUN}
+        return weekly_cost(work / PIPELINES[study_name], TABLES[study_name], must_run)
+
+    legacy = cost("legacy")
+    costs = legacy.join(cost(name), on=["scenario_index", "block"])
+    if costs.height != legacy.height:
+        raise ValueError(f"{name}: {costs.height} weeks in common with the legacy study, not {legacy.height}")
+    gaps: list[float] = ((costs["cost_right"] / costs["cost"] - 1) * 1e6).abs().to_list()
+    return max(gaps)
+
+
 def main(study: Path, work: Path) -> int:
     status = check_shared_files(study)
-    outputs = {name: work / pipeline for name, pipeline in PIPELINES.items() if (work / pipeline).is_dir()}
-    library = yaml.safe_load((study / "legacy" / SHARED["legacy"]["library"]).read_text())["library"]
-    models = [model["id"] for model in library["models"]]
-    must_run: dict[str, set[str]] = {}
-    for name, output in outputs.items():
-        system_file = study / "gems/input/system.yml" if name == "gems" else output / "views/input/system-for-views.yml"
-        components = component_models(system_file)
-        must_run[name] = {c for c, model in components.items() if model == MUST_RUN}
-        counts = Counter(components.values())
+    names = [name for name, pipeline in PIPELINES.items() if (work / pipeline).is_dir()]
+    for name in names:
+        counts, missing = unexpected_missing_models(study, work, name)
         print(f"{name}: " + ", ".join(f"{count} {model}" for model, count in sorted(counts.items())))
-        for model in models:
-            if model not in counts:
-                reason = EXPECTED.get((name, model))
-                print(f"  no {model}: {reason or 'NOT EXPECTED'}")
-                status |= reason is None
-    if "legacy" in outputs:
-        legacy = weekly_cost(outputs.pop("legacy"), TABLES["legacy"], must_run["legacy"])
-        for name, output in outputs.items():
-            costs = legacy.join(weekly_cost(output, TABLES[name], must_run[name]), on=["scenario_index", "block"])
-            if costs.height != legacy.height:
-                raise ValueError(f"{name}: {costs.height} weeks in common with the legacy study, not {legacy.height}")
-            gaps = ((costs["cost_right"] / costs["cost"] - 1) * 1e6).abs().to_list()
-            print(f"{name}: weekly cost within {max(gaps):.1f} ppm of the legacy study (limit {TOLERANCE_PPM})")
-            status |= max(gaps) > TOLERANCE_PPM
+        for model in [m for (n, m) in EXPECTED if n == name and m not in counts]:
+            print(f"  no {model}: {EXPECTED[(name, model)]}")
+        for model in missing:
+            print(f"  no {model}: NOT EXPECTED")
+            status = 1
+    if "legacy" in names:
+        for name in [n for n in names if n != "legacy"]:
+            gap = weekly_cost_gap(study, work, name)
+            print(f"{name}: weekly cost within {gap:.1f} ppm of the legacy study (limit {TOLERANCE_PPM})")
+            status |= gap > TOLERANCE_PPM
     return int(status)
 
 
