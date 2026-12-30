@@ -23,7 +23,7 @@ HOURLY_DATES = [datetime(2025, 1, 1, h) for h in range(24)]
 EXPECTED_DATES_BY_AGGREGATION = {
     TimeGranularity.HOUR: HOURLY_DATES,
     TimeGranularity.DAY: [datetime(2025, 1, 1)],
-    TimeGranularity.WEEK: [datetime(2024, 12, 30)],
+    TimeGranularity.WEEK: [datetime(2025, 1, 1)],
     TimeGranularity.MONTH: [datetime(2025, 1, 1)],
     TimeGranularity.YEAR: [datetime(2025, 1, 1)],
 }

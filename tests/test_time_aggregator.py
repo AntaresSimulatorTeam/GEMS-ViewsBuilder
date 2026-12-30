@@ -48,7 +48,6 @@ def make_metric(time_operator: AggregOperatorType) -> Metric:
         (TimeGranularity.HOUR, datetime(2026, 1, 1, 3, 30), datetime(2026, 1, 1, 3, 0)),
         (TimeGranularity.DAY, datetime(2026, 1, 1, 20, 0), datetime(2026, 1, 1, 0, 0)),
         (TimeGranularity.MONTH, datetime(2026, 1, 15, 10, 0), datetime(2026, 1, 1, 0, 0)),
-        (TimeGranularity.YEAR, datetime(2026, 3, 15, 10, 0), datetime(2026, 1, 1, 0, 0)),
     ],
 )
 def test_date_column_function(
@@ -100,6 +99,46 @@ def test_truncation_groups_by_window(tmp_path: Path) -> None:
     assert df["view_date"][0] == datetime(2026, 1, 1, 0, 0)
     assert df["metric_value"][0] == approx(30.0)
     assert df["metric_value"].dtype == pl.Float64
+
+
+def test_year_view_date_is_the_first_simulated_day(tmp_path: Path) -> None:
+    aggregator = TimeAggregator(TimeGranularity.YEAR, first_calendar_date=datetime(2027, 7, 4))
+    rows = [
+        (datetime(2027, 7, 4, 3, 0), 10.0),
+        (datetime(2027, 12, 31, 23, 0), 20.0),
+        (datetime(2028, 6, 30, 12, 0), 30.0),
+    ]
+    metric_view = make_metric_view(rows, tmp_path)
+    metric = make_metric(AggregOperatorType.SUM)
+
+    out_metric_view = aggregator.run(metric_view, metric)
+
+    df = out_metric_view.lazy_data_frame().collect()
+    assert df.shape[0] == 1
+    assert df["view_date"][0] == datetime(2027, 7, 4)
+    assert df["metric_value"][0] == approx(60.0)
+
+
+def test_weeks_are_counted_from_first_date(tmp_path: Path) -> None:
+    # Arrange: 2027-01-01 is a Friday.
+    aggregator = TimeAggregator(TimeGranularity.WEEK, first_calendar_date=datetime(2027, 1, 1))
+    rows = [
+        (datetime(2027, 1, 1, 0, 0), 10.0),
+        (datetime(2027, 1, 4, 12, 0), 20.0),  # Monday, still in the first week
+        (datetime(2027, 1, 7, 23, 0), 30.0),
+        (datetime(2027, 1, 8, 0, 0), 40.0),
+        (datetime(2027, 1, 15, 5, 0), 50.0),
+    ]
+    metric_view = make_metric_view(rows, tmp_path)
+    metric = make_metric(AggregOperatorType.SUM)
+
+    # Act
+    out_metric_view = aggregator.run(metric_view, metric)
+
+    # Assert
+    df = out_metric_view.lazy_data_frame().collect().sort("view_date")
+    assert df["view_date"].to_list() == [datetime(2027, 1, 1), datetime(2027, 1, 8), datetime(2027, 1, 15)]
+    assert df["metric_value"].to_list() == approx([60.0, 40.0, 50.0])
 
 
 def test_temporal_aggregation_avg(tmp_path: Path) -> None:

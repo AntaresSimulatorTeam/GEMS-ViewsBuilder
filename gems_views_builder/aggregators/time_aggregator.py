@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import logging
+from datetime import datetime
 from typing import TypeVar
 
 import polars as pl
@@ -11,13 +12,12 @@ from gems_views_builder.input.catalog import AggregOperatorType, Metric
 from gems_views_builder.input.view_config import TimeGranularity
 from gems_views_builder.metric_view import MetricView
 
-# # Polars truncate windows are strings like "1h", "1d", "1w", "1mo", "1y".
+# # Polars truncate windows are strings like "1h", "1d", "1mo".
+# # Weeks and years are counted from the first simulated date, not from Monday or 1 January.
 TRUNCATE_WINDOWS: dict[TimeGranularity, str] = {
     TimeGranularity.HOUR: "1h",
     TimeGranularity.DAY: "1d",
-    TimeGranularity.WEEK: "1w",
     TimeGranularity.MONTH: "1mo",
-    TimeGranularity.YEAR: "1y",
 }
 
 T = TypeVar("T", bound="TimeAggregator")
@@ -55,8 +55,9 @@ def cache_view_by_time_granularity(cls: type[T]) -> type[T]:
 class TimeAggregator(CreatePersistingView):
     _subdirectory = "time_aggregation"
 
-    def __init__(self, time_granularity: TimeGranularity) -> None:
+    def __init__(self, time_granularity: TimeGranularity, first_calendar_date: datetime | None = None) -> None:
         self._time_granularity = time_granularity
+        self._first_calendar_date = first_calendar_date
         super().__init__()
 
     def _output_time_granularity(self, metric_view: MetricView) -> TimeGranularity:
@@ -68,7 +69,7 @@ class TimeAggregator(CreatePersistingView):
         """
         logging.info(f"[{metric.id}] Aggregating temporally with operator {metric.time_operator.value}")
         aggreg_op = aggregate_into_column(metric.time_operator, "granular_metric_value")
-        date_column = date_column_into_time_granularity(self._time_granularity)
+        date_column = date_column_into_time_granularity(self._time_granularity, self._first_calendar_date)
 
         return (
             metric_view.lazy_data_frame()
@@ -97,8 +98,32 @@ class TimeAggregator(CreatePersistingView):
         )
 
 
-def date_column_into_time_granularity(time_granularity: TimeGranularity) -> pl.Expr:
+def date_column_into_time_granularity(
+    time_granularity: TimeGranularity, first_calendar_datetime: datetime | None = None
+) -> pl.Expr:
+    if time_granularity == TimeGranularity.WEEK:
+        return truncate_week_from(pl.col("granular_date"), first_calendar_datetime).alias("view_date")
+    if time_granularity == TimeGranularity.YEAR:
+        return truncate_day(first_calendar_datetime).alias("view_date")
     return pl.col("granular_date").dt.truncate(TRUNCATE_WINDOWS[time_granularity]).alias("view_date")
+
+
+def truncate_day(column: pl.Expr | datetime | None) -> pl.Expr:
+    """
+    Truncate a datetime column or the first calendar date to the start of the day.
+    2024.11.11 12:00 becomes 2024.11.11 00:00.
+    Null stays null.
+    """
+    expr = column if isinstance(column, pl.Expr) else pl.lit(column, dtype=pl.Datetime)
+    return expr.dt.truncate("1d")
+
+
+def truncate_week_from(column: pl.Expr, first_calendar_date: datetime | None = None) -> pl.Expr:
+    """7-day blocks counted from first calendar date."""
+    day_truncated_datetime = truncate_day(column)
+    day_truncated_first_calendar_date = truncate_day(first_calendar_date)
+    offset = (day_truncated_datetime - day_truncated_first_calendar_date).dt.total_days() % 7
+    return day_truncated_datetime - pl.duration(days=offset)
 
 
 def aggregate_into_column(agg_operator: AggregOperatorType, column_name: str) -> pl.Expr:

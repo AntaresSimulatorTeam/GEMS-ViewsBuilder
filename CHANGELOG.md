@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Year aggregation uses the first simulated day as `view_date` (not 1 January). The simulated horizon is at most one year, so dates can still fall in two calendar years, they remain a single year bucket.
 - View files are named `<view_config_id>--<aggregation_pattern_id>.parquet` (or `.csv`), with no timestamp.
 
 ## [0.1.1] - 2026-10-30

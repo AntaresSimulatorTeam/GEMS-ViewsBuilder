@@ -41,7 +41,7 @@ def create_view_building_input(
         view_config=view_config,
         filtered_st=filtered_st,
         metric_structure_table_builder=MetricStructureTableBuilder(view_config, components_by_taxon),
-        aggregation_processor=AggregationProcessor(view_config),
+        aggregation_processor=AggregationProcessor(view_config, filtered_st.first_calendar_date),
     )
 
 

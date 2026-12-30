@@ -4,6 +4,7 @@
 import logging
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from shutil import rmtree
 
@@ -39,9 +40,11 @@ class PersistentSimulationTable(SimulationTable):
     """Lazy representation of a persistent SIMULATION_TABLE parquet file.
 
     Has all SIMULATION_TABLE columns plus granular_date from the calendar join.
+    first_calendar_date is the earliest granular_date over the whole table.
     """
 
     file_path: Path
+    first_calendar_date: datetime | None = None
 
     def __del__(self) -> None:
         logging.debug(f"Cleaning filtered simulation table {self.file_path.parent}")
@@ -69,7 +72,8 @@ def filter_simulation_table(simulation_table: pl.LazyFrame, calendar: Calendar) 
     logging.info(f"Filtered simulation table written to {output_path}")
 
     filtered = pl.scan_parquet(output_path)
-    return PersistentSimulationTable(dataframe=filtered, file_path=output_path)
+    first_calendar_date = filtered.select(pl.col("granular_date").min()).collect().item()
+    return PersistentSimulationTable(dataframe=filtered, file_path=output_path, first_calendar_date=first_calendar_date)
 
 
 def join(
