@@ -8,7 +8,8 @@
   2. each model of antares_legacy_models has at least one component in each study;
   3. the studies describe the same problem: same weekly cost (what the solver minimises) as the legacy
      study, within 100 ppm. Equal costs with different dispatches are equivalent optima. The cost of
-     the must-run cluster is left out: it is constant, and absent from the legacy study's tables.
+     the must-run clusters (model `thermal_must_run`) is left out: it is constant, and absent from the
+     legacy study's tables.
 
 Exits with 1 if one of them is false.
 
@@ -16,6 +17,7 @@ Usage: python check_studies.py <study folder> <work folder of run.sh>
 """
 
 import sys
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
@@ -23,6 +25,8 @@ import yaml
 
 TOLERANCE_PPM = 100
 LIBRARY = "antares_legacy_models.yml"
+# model of the must-run clusters, whose cost is left out of the weekly cost
+MUST_RUN = "thermal_must_run"
 PIPELINES = {"legacy": "simulator", "hybrid": "simulator-hybrid", "gems": "gemspy"}
 # Simulation Tables, in the output folder
 TABLES = {
@@ -77,16 +81,13 @@ def check_shared_files(study: Path) -> int:
     return status
 
 
-def count_components(system_file: Path) -> dict[str, int]:
+def component_models(system_file: Path) -> dict[str, str]:
+    """Component id -> model id (without the library)."""
     system = yaml.safe_load(system_file.read_text())["system"]
-    counts: dict[str, int] = {}
-    for component in system["components"]:
-        model = component["model"].split(".")[1]
-        counts[model] = counts.get(model, 0) + 1
-    return counts
+    return {component["id"]: component["model"].split(".")[1] for component in system["components"]}
 
 
-def weekly_cost(output: Path, pattern: str) -> pl.DataFrame:
+def weekly_cost(output: Path, pattern: str, excluded: set[str]) -> pl.DataFrame:
     tables = [
         pl.scan_parquet(path).select(
             pl.col("scenario_index").cast(pl.Int64), pl.col("block").cast(pl.Int64), "component", "output", "value"
@@ -95,7 +96,7 @@ def weekly_cost(output: Path, pattern: str) -> pl.DataFrame:
     ]
     return (
         pl.concat(tables)
-        .filter(pl.col("output").is_in(["prop_cost", "imbalance_cost"]) & ~pl.col("component").str.ends_with("chp"))
+        .filter(pl.col("output").is_in(["prop_cost", "imbalance_cost"]) & ~pl.col("component").is_in(excluded))
         .group_by("scenario_index", "block")
         .agg(pl.col("value").sum().alias("cost"))
         .collect()
@@ -107,9 +108,12 @@ def main(study: Path, work: Path) -> int:
     outputs = {name: work / pipeline for name, pipeline in PIPELINES.items() if (work / pipeline).is_dir()}
     library = yaml.safe_load((study / "legacy" / SHARED["legacy"]["library"]).read_text())["library"]
     models = [model["id"] for model in library["models"]]
+    must_run: dict[str, set[str]] = {}
     for name, output in outputs.items():
         system_file = study / "gems/input/system.yml" if name == "gems" else output / "views/input/system-for-views.yml"
-        counts = count_components(system_file)
+        components = component_models(system_file)
+        must_run[name] = {c for c, model in components.items() if model == MUST_RUN}
+        counts = Counter(components.values())
         print(f"{name}: " + ", ".join(f"{count} {model}" for model, count in sorted(counts.items())))
         for model in models:
             if model not in counts:
@@ -117,9 +121,9 @@ def main(study: Path, work: Path) -> int:
                 print(f"  no {model}: {reason or 'NOT EXPECTED'}")
                 status |= reason is None
     if "legacy" in outputs:
-        legacy = weekly_cost(outputs.pop("legacy"), TABLES["legacy"])
+        legacy = weekly_cost(outputs.pop("legacy"), TABLES["legacy"], must_run["legacy"])
         for name, output in outputs.items():
-            costs = legacy.join(weekly_cost(output, TABLES[name]), on=["scenario_index", "block"])
+            costs = legacy.join(weekly_cost(output, TABLES[name], must_run[name]), on=["scenario_index", "block"])
             if costs.height != legacy.height:
                 raise ValueError(f"{name}: {costs.height} weeks in common with the legacy study, not {legacy.height}")
             gaps = ((costs["cost_right"] / costs["cost"] - 1) * 1e6).abs().to_list()

@@ -54,8 +54,10 @@ run_simulator() {  # run_simulator <pipeline> <study folder> <libraries folder>
 
 run_gemspy() {  # run_gemspy <pipeline> <study folder>
   run_producer "$1" "$2" "${GEMSPY:-gemspy}" --study "$2"
+  # GemsPy writes Int64 where GVB requires UInt32: GVB reads a converted copy (see the script)
+  "$PYTHON" "$HERE/scripts/convert_gemspy_tables.py" "$WORK/$1/simulation_table" "$WORK/$1/views/simulation_table"
   gvb "$1" "$2" "$2/input/system.yml" "$2/input/model-libraries" "$2/input/taxonomy.yml" \
-    "$WORK/$1/simulation_table/scenario-*.parquet"
+    "$WORK/$1/views/simulation_table/scenario-*.parquet"
 }
 
 pipelines=("$@")
@@ -92,6 +94,7 @@ done
 [[ $failed -eq 0 ]] || exit 1
 
 status=0
+"$PYTHON" "$HERE/scripts/check_views.py" "$STUDY" "$WORK" || status=1
 "$PYTHON" "$HERE/scripts/check_studies.py" "$STUDY" "$WORK" || status=1
 "$PYTHON" "$HERE/scripts/compare_views.py" "$STUDY" "$WORK" || status=1
 exit $status

@@ -31,12 +31,16 @@ for the three pipelines.
 │   ├── gems/                     GEMS study
 │   │   ├── input/                system, model-libraries, taxonomy, data-series, optim-config
 │   │   └── views/                GVB inputs: catalogs/, view-configs/, calendar.csv
-│   └── known_differences.yml     differences with the legacy outputs, and why
+│   ├── known_differences.yml     differences with the legacy outputs, and why
+│   └── empty_views.yml           View files expected without row, and why
 ├── scripts/                      run and compare
-│   ├── run.sh                    run the pipelines, then the two scripts below
+│   ├── run.sh                    run the pipelines, then the three checks below
+│   ├── check_views.py            one View file per pattern of the view configs, no unexpected empty file
 │   ├── check_studies.py          same GVB inputs, every library model used, same weekly cost
 │   ├── compare_views.py          Views vs legacy outputs, with known_differences.yml
-│   └── legacy_outputs.py         reader of the legacy outputs
+│   ├── convert_gemspy_tables.py  GemsPy's Simulation Tables in the column types of GVB
+│   ├── legacy_outputs.py         reader of the legacy outputs
+│   └── view_configs.py           reader of the patterns of the view configs
 └── generation/                   how study/ was made; not needed to run
 ```
 
@@ -63,13 +67,11 @@ Requirements:
 |---|---|---|
 | Antares Simulator | 10.3.0-rc5 (release; `develop` c016f4d365 gives the same values) | 10.2 is not enough: Views inputs, hour of the year in the Simulation Tables |
 | GemsPy | 0.4.0 | installed with GVB |
-| GEMS-ViewsBuilder | 4d701d0 | **not `main`, see below** |
+| GEMS-ViewsBuilder | `main` | |
 
-> **GVB `main` cannot read GemsPy's Simulation Tables since 039bf7b (#213).** GVB now requires `UInt32`
-> for the integer columns and GemsPy 0.4.0 writes `Int64`: *"data type mismatch for column block"*. The
-> two simulator pipelines work on `main`, with the same Views. The `gemspy` pipeline needs 4d701d0, the
-> commit before. With the columns converted by hand, `main` gives the same Views as 4d701d0. To fix in
-> GemsPy ([#395](https://github.com/AntaresSimulatorTeam/GemsPy/issues/395)); the types are discussed in GVB #229.
+> **GemsPy 0.4.0 writes the integer columns of its Simulation Tables in `Int64`, GVB requires `UInt32`.**
+> `run.sh` gives GVB a copy of the tables cast to the types of GVB (`convert_gemspy_tables.py`). The
+> script fails if a value does not fit, and says when no cast is needed any more: it can then be removed.
 
 ```bash
 export ANTARES_SOLVER=<antares-solver>
@@ -86,6 +88,7 @@ Simulator) to a study, both ignored by git; the Views are in `output/<run>/views
 `run.sh` fails if:
 
 - a producer or GVB fails (`work/<pipeline>.log`);
+- a View file of the view configs is missing, or has no row and is not in `empty_views.yml`;
 - the Simulator writes other view configs than those of `views/view-configs/`;
 - the GVB inputs are not identical in the three studies;
 - a library model has no component, or a weekly cost is more than 100 ppm away from the legacy study;
@@ -223,7 +226,8 @@ all accept lists. Two fields need an explanation:
   opposite, or a row without date). Rows that legacy never prints, such as the standard deviation of
   `LOLP`, are counted apart and are not differences.
 - `varies: true`: the difference depends on which optimal solution the solver returns. The entry is not
-  reported when it matches.
+  an error when it matches; its metrics without any difference in a run are listed, to review whether the
+  entry is still needed.
 
 A value matches within the rounding of the legacy output. For `simulator-hybrid` and `gemspy`, which solve
 another problem, 1e-4 relative or 1e-3 absolute is also accepted.
@@ -265,7 +269,8 @@ this list, the studies need a single optimal solution (e.g. a small cost on the 
   (`fr_thermal_ccgt`) in the three pipelines; the legacy outputs have `ccgt`, which `compare_views.py` uses.
   For the GEMS study, this also comes from a manual step: the converter writes `ccgt`, and GVB would then add
   up the clusters of the same name in a district (`ccgt` of `fr`, `be` and `de` in one row of `europe`).
-- **Empty view.** `view_storage--month_ind` has no row: its filter keeps `fr`, which has no storage.
+- **Empty view.** `view_storage--month_ind` has no row: its filter keeps `fr`, which has no storage. It
+  is listed in `study/empty_views.yml`.
 - **`scenario_id`** has the integer type of the Simulation Table (`UInt32` or `Int64`): cast before
   concatenating views. The column order differs between `*_ind` and `*_all` files.
 - **Districts** are in `metric_location` with the areas, in the cluster views too, where legacy prints
@@ -283,5 +288,4 @@ These open pull requests and issues will change the results or the way to run. U
   `build_gems_study.py`), #4115 (calendar), #4123 (must-run clusters);
 - converter #170 (`thermal_fast`; the GEMS study can then use it), #186 (renamed library fields) and #231 (ids
   and `name` of the Simulator: `build_gems_study.py` then stops, remove the two manual steps);
-- GemsPy #395 (integer columns in `UInt32`): the `gemspy` pipeline can then run on GVB `main`;
-- GVB #250 (`breakdown_properties` becomes a Polars Map: `compare_views.py` parses the current text).
+- GemsPy #395 (integer columns in `UInt32`): remove `convert_gemspy_tables.py` and its call in `run.sh`.
