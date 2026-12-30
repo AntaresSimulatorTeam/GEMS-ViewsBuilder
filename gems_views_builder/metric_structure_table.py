@@ -41,6 +41,8 @@ class MetricStructureTable:
         metric_structure_dir = self._tmp_root / "views" / "metric_structure"
         metric_structure_dir.mkdir(parents=True, exist_ok=True)
         file_path = metric_structure_dir / f"{metric_id}.parquet"
+
+        logging.info(f"[{metric_id}] Metric structure table has {len(rows)} rows")
         metric_structure_table.write_parquet(
             file_path,
             compression=PARQUET_COMPRESSION,
@@ -66,6 +68,10 @@ class MetricStructureTable:
         shutil.rmtree(self._tmp_root, ignore_errors=True)
 
 
+def check_if_frame_is_empty(frame: pl.LazyFrame) -> bool:
+    return frame.limit(1).collect().is_empty()
+
+
 def get_pair_lookup_rows(
     metric_structure_tables_by_view_config: dict[str, dict[str, MetricStructureTable]],
 ) -> pl.LazyFrame:
@@ -74,7 +80,7 @@ def get_pair_lookup_rows(
     for metric_structure_tables_by_metric in metric_structure_tables_by_view_config.values():
         for metric_structure_table in metric_structure_tables_by_metric.values():
             frame = metric_structure_table.get_unique_pair_lookup_rows()
-            if frame.limit(1).collect().is_empty():
+            if check_if_frame_is_empty(frame):
                 logging.warning(
                     f"Metric structure table for metric={metric_structure_table.metric_id} has no (component, output) pairs"
                 )
