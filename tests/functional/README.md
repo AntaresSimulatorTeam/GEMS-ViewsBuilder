@@ -87,13 +87,31 @@ Two tests are expected failures (strict: they fail when the cause is fixed, to r
 - the columns of the View files: GVB adds a column `maintain_order` (`select(..., maintain_order=True)` in
   `time_aggregator.py`).
 
+### CI
+
+`.github/workflows/functional-tests.yml` runs on every push to `main`, on the pull requests that change
+`tests/functional/` or the workflow, and by hand (*Run workflow*, with an optional Antares Simulator tag). It
+downloads (and caches) the Antares Simulator release of `versions.json`, then runs one job per pipeline
+(`pytest tests/functional -m <pipeline>`):
+
+| Job | Fails the workflow |
+|---|---|
+| `simulator` | yes: the strict check of GVB |
+| `simulator-hybrid`, `gemspy` | no, for information: they check few metrics (see `equivalent-optima` below) |
+
+On failure, a job uploads its temporary folder (outputs, logs, Views, `comparison/`), without the study inputs.
+
+To change the version of Antares Simulator: change the tag in `versions.json` (the release must have an
+`antares-<version>-Ubuntu-22.04.tar.gz` asset), run the tests, and update `known_differences.yml` and, if
+the legacy outputs change, `study/legacy/reference-outputs/` in the same pull request.
+
 ## Run from the command line
 
 Requirements:
 
 | Tool | Version | Remark |
 |---|---|---|
-| Antares Simulator | 10.3.0-rc5 (release; `develop` c016f4d365 gives the same values) | 10.2 is not enough: Views inputs, hour of the year in the Simulation Tables |
+| Antares Simulator | 10.3.0-rc5, the tag of `versions.json` (release; `develop` c016f4d365 gives the same values) | 10.2 is not enough: Views inputs, hour of the year in the Simulation Tables |
 | GemsPy | 0.4.0 | installed with GVB |
 | GEMS-ViewsBuilder | `main` | |
 

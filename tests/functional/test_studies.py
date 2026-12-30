@@ -17,6 +17,7 @@ from check_studies import (  # type: ignore[import-not-found]
 STUDY_OF = {"simulator": "legacy", "simulator-hybrid": "hybrid", "gemspy": "gems"}
 
 
+@pytest.mark.simulator  # no pipeline needed; the marker runs it in the blocking CI job
 def test_gvb_inputs_identical_in_the_studies(study: Path) -> None:
     """Catalogs, view configs, calendar, taxonomy and library: one copy per study, all identical."""
     assert check_shared_files(study) == 0
