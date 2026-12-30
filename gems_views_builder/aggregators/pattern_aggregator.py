@@ -62,20 +62,26 @@ class AggregationPatternList:
 
         pending = set(pending_patterns)
         views: list[MetricView] = []
-        while pending:
-            finished_patterns, pending = wait(pending, return_when=FIRST_COMPLETED)
-            for pattern in finished_patterns:
-                # save result
-                views.append(pattern.result())
-                # pop it from pending to see do we have one more pattern for same time granularity
-                time_granularity = pending_patterns.pop(pattern)
+        try:
+            while pending:
+                finished_patterns, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for pattern in finished_patterns:
+                    # save result
+                    views.append(pattern.result())
+                    # pop it from pending to see do we have one more pattern for same time granularity
+                    time_granularity = pending_patterns.pop(pattern)
 
-                # check if we have one more pattern for same time granularity
-                remaining_pattern = patterns_by_time_granularity[time_granularity]
-                if remaining_pattern:
-                    pending_pattern = patterns_executor.submit(remaining_pattern.pop(), metric_view, metric)
-                    pending_patterns[pending_pattern] = time_granularity
-                    pending.add(pending_pattern)
+                    # check if we have one more pattern for same time granularity
+                    remaining_pattern = patterns_by_time_granularity[time_granularity]
+                    if remaining_pattern:
+                        pending_pattern = patterns_executor.submit(remaining_pattern.pop(), metric_view, metric)
+                        pending_patterns[pending_pattern] = time_granularity
+                        pending.add(pending_pattern)
+
+        except Exception as e:
+            for future in pending:
+                future.cancel()
+            raise e
 
         return views
 
