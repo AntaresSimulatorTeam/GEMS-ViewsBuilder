@@ -31,7 +31,7 @@ from gems_views_builder.parallelization.parallel_pattern_aggregator_executor imp
 from gems_views_builder.parallelization.parallel_views_builder_executor import ParallelViewsBuilderExecutor
 from gems_views_builder.validation.input_paths_validator import InputPathsValidator
 from gems_views_builder.validation.input_validation import validate_input_data
-from gems_views_builder.view import ViewBuilder, ViewSinker, ViewSinkerFactory, accumulate_on_disk
+from gems_views_builder.view import ViewSinker, ViewSinkerFactory
 
 
 def load_and_validate_input_data(input_paths: InputPaths) -> RawInputData:
@@ -44,12 +44,6 @@ def build_components_by_taxon(raw_input_data: RawInputData) -> dict[str, list[Co
     components = create_components(raw_input_data.system.components)
     enrich_components(components, raw_input_data)
     return group_components_by_taxon(components)
-
-
-def view_building_process(view_building_input: ViewBuildingInput, view_sinker: ViewSinker) -> None:
-    metric_views = ViewBuilder(view_building_input).build()
-    accumulate_on_disk(metric_views, view_sinker)
-    del metric_views
 
 
 def create_view_building_inputs(
