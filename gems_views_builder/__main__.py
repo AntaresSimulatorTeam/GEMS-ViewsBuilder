@@ -2,8 +2,6 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import logging
-import tempfile
-from pathlib import Path
 
 from gems_views_builder.cli import build_parser, check_options
 from gems_views_builder.common import configure_logging
@@ -15,7 +13,7 @@ from gems_views_builder.input.component import (
     supply_components_with_locations,
 )
 from gems_views_builder.input.raw_input_data import RawInputData
-from gems_views_builder.input.simulation_table import create_simulation_table_chunks
+from gems_views_builder.input.simulation_table import split_simulation_table_into_chunks
 from gems_views_builder.input.view_building_input import (
     create_view_building_input,
     make_filtered_simulation_table,
@@ -53,7 +51,7 @@ def run_view_building_process(raw_input_data: RawInputData, view_sinker: ViewSin
     pair_lookup_table = PersistentPairLookupTable(pair_lookup_rows)
 
     filtered_simulation_table = make_filtered_simulation_table(raw_input_data, pair_lookup_table.dataframe)
-    simulation_table_chunks = create_simulation_table_chunks(filtered_simulation_table, Path(tempfile.mkdtemp()))
+    simulation_table_chunks = split_simulation_table_into_chunks(filtered_simulation_table)
 
     for view_config in raw_input_data.view_configs:
         view_building_input = create_view_building_input(

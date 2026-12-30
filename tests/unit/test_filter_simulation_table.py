@@ -3,7 +3,6 @@
 
 from datetime import datetime
 from pathlib import Path
-from tempfile import mkdtemp
 
 import polars as pl
 import pytest
@@ -13,9 +12,9 @@ from gems_views_builder.common import CHUNK_NUMBER, murmur_hash
 from gems_views_builder.input.simulation_table import (
     SimulationTable,
     attach_granular_dates,
-    create_simulation_table_chunks,
     filter_simulation_table,
     load_simulation_table,
+    split_simulation_table_into_chunks,
 )
 from gems_views_builder.input.view_building_input import concat_simulation_tables
 from tests.common import make_simulation_table_row
@@ -54,10 +53,7 @@ def test_filter_simulation_table_logical(tmp_path: Path, test_dataset_dir: Path)
     simulation_table = load_simulation_table(simulation_table_file)
 
     filtered_st = filter_simulation_table(simulation_table.dataframe, pair_lookup_table(simulation_table.dataframe))
-    filtered_tables = create_simulation_table_chunks(
-        attach_granular_dates(filtered_st, calendar),
-        Path(mkdtemp()),
-    )
+    filtered_tables = split_simulation_table_into_chunks(attach_granular_dates(filtered_st, calendar))
     assert all(isinstance(chunk, PersistentSimulationTable) for chunk in filtered_tables.values())
     filtered = collect_chunks(filtered_tables)
 
@@ -102,10 +98,7 @@ def test_filter_simulation_table_drops_mismatched_block(tmp_path: Path, test_dat
 
     lookup = pair_lookup_table(simulation_table.dataframe)
     filtered_st = filter_simulation_table(simulation_table.dataframe, lookup)
-    filtered_tables = create_simulation_table_chunks(
-        attach_granular_dates(filtered_st, calendar),
-        Path(mkdtemp()),
-    )
+    filtered_tables = split_simulation_table_into_chunks(attach_granular_dates(filtered_st, calendar))
     assert all(isinstance(chunk, PersistentSimulationTable) for chunk in filtered_tables.values())
     filtered = collect_chunks(filtered_tables)
     # Time-dependent rows with block=2 are all dropped; only non-time-dependent
@@ -130,10 +123,7 @@ def test_filter_simulation_table_writes_parquet(
 
     lookup = pair_lookup_table(simulation_table.dataframe)
     filtered_st = filter_simulation_table(simulation_table.dataframe, lookup)
-    filtered_tables = create_simulation_table_chunks(
-        attach_granular_dates(filtered_st, calendar),
-        Path(mkdtemp()),
-    )
+    filtered_tables = split_simulation_table_into_chunks(attach_granular_dates(filtered_st, calendar))
     assert all(isinstance(chunk, PersistentSimulationTable) for chunk in filtered_tables.values())
     assert all(chunk.file_path.exists() for chunk in filtered_tables.values()), "Output parquet should be created"
     written = collect_chunks(filtered_tables)
@@ -193,10 +183,7 @@ def test_filter_simulation_table_keeps_calendar_matching_rows_from_every_table(
     # Act
     lookup = pair_lookup_table(simu_table)
     filtered_st = filter_simulation_table(simu_table, lookup)
-    filtered_tables = create_simulation_table_chunks(
-        attach_granular_dates(filtered_st, calendar),
-        Path(mkdtemp()),
-    )
+    filtered_tables = split_simulation_table_into_chunks(attach_granular_dates(filtered_st, calendar))
 
     # Assert
     filtered = collect_chunks(filtered_tables).join(lookup.collect(), on="pair_id", how="left")
@@ -218,10 +205,7 @@ def test_pair_without_simulation_rows_has_no_chunk_file() -> None:
         }
     ).cast(lookup.schema)
     filtered_st = filter_simulation_table(simulation_table, pl.concat([lookup, missing_pair]).lazy())
-    chunks = create_simulation_table_chunks(
-        attach_granular_dates(filtered_st, calendar),
-        Path(mkdtemp()),
-    )
+    chunks = split_simulation_table_into_chunks(attach_granular_dates(filtered_st, calendar))
 
     assert pair_id % CHUNK_NUMBER not in chunks
     assert set(chunks) == set(lookup["chunk_id"].to_list())

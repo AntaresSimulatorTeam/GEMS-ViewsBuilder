@@ -10,7 +10,6 @@ Each aggregation pattern produces its own result file, named
 
 from datetime import datetime
 from pathlib import Path
-from tempfile import mkdtemp
 from types import SimpleNamespace
 from typing import Any
 
@@ -20,7 +19,7 @@ from gems_views_builder.__main__ import build_components_by_taxon
 from gems_views_builder.input.catalog import AggregOperatorType, Catalog, Metric, Term
 from gems_views_builder.input.component import supply_components_with_locations
 from gems_views_builder.input.raw_input_data import RawInputData
-from gems_views_builder.input.simulation_table import create_simulation_table_chunks
+from gems_views_builder.input.simulation_table import split_simulation_table_into_chunks
 from gems_views_builder.input.view_building_input import create_view_building_input, make_filtered_simulation_table
 from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
 from gems_views_builder.metric_structure_table import get_pair_lookup_rows
@@ -131,7 +130,7 @@ def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tm
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
     pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
     filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)
-    chunks = create_simulation_table_chunks(filtered_simulation_table, Path(mkdtemp()))
+    chunks = split_simulation_table_into_chunks(filtered_simulation_table)
 
     # Act
     for view_config in input_data.view_configs:

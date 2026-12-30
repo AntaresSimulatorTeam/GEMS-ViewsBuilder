@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import logging
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -128,9 +129,8 @@ def attach_granular_dates(simulation_table: pl.LazyFrame, calendar: Calendar) ->
     return pl.concat([time_dep.select(columns), non_time_dep.select(columns)])
 
 
-def create_simulation_table_chunks(
-    final_st: pl.LazyFrame, intermediate_dir: Path
-) -> dict[int, PersistentSimulationTable]:
+def split_simulation_table_into_chunks(final_st: pl.LazyFrame) -> dict[int, PersistentSimulationTable]:
+    intermediate_dir = Path(tempfile.mkdtemp())
     sink_by_chunk_id(final_st, intermediate_dir)
     simulation_table_chunks = dict[int, PersistentSimulationTable]()
 
