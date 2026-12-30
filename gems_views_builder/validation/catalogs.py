@@ -19,8 +19,8 @@ def validate_catalogs_are_unique(catalogs: list[Catalog]) -> None:
 
 
 def validate_catalog_metrics_are_unique(catalog: Catalog) -> None:
-    unique_metric_ids = set()
-    for metric_id in catalog.metrics.keys():
-        if metric_id in unique_metric_ids:
-            raise ValueError(f"Metric {metric_id!r} is defined multiple times in catalog {catalog.id!r}")
-        unique_metric_ids.add(metric_id)
+    metric_ids = set()
+    for metric in catalog.metrics:
+        if metric.id in metric_ids:
+            raise ValueError(f"Metric {metric.id!r} is defined multiple times in catalog {catalog.id!r}")
+        metric_ids.add(metric.id)

@@ -9,11 +9,11 @@ import pytest
 
 from gems_views_builder import Calendar, PersistentSimulationTable, load_calendar
 from gems_views_builder.common import CHUNK_NUMBER, murmur_hash
+from gems_views_builder.input.load import load_simulation_table
 from gems_views_builder.input.simulation_table import (
     SimulationTable,
     attach_granular_dates,
     filter_simulation_table,
-    load_simulation_table,
     split_simulation_table_into_chunks,
 )
 from gems_views_builder.input.view_building_input import concat_simulation_tables
