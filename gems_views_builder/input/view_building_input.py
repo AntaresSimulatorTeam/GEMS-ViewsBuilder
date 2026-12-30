@@ -10,10 +10,13 @@ from gems_views_builder.input.raw_input_data import RawInputData
 from gems_views_builder.input.simulation_table import (
     PersistentSimulationTable,
     SimulationTable,
+    attach_granular_dates,
     filter_simulation_table,
+    split_simulation_table_into_chunks,
 )
 from gems_views_builder.input.view_config import ViewConfig
-from gems_views_builder.metric_structure_table import MetricStructureTable
+from gems_views_builder.metric_structure_table import MetricStructureTable, get_pair_lookup_rows
+from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
 
 
 @dataclass
@@ -26,9 +29,15 @@ class ViewBuildingInput:
     aggregation_processor: AggregationProcessor
 
 
-def make_filtered_simulation_table(raw_input_data: RawInputData, pair_lookup_table: pl.LazyFrame) -> pl.LazyFrame:
+def make_filtered_simulation_table(
+    metric_structure_tables: dict[str, dict[str, MetricStructureTable]],
+    raw_input_data: RawInputData,
+) -> dict[int, PersistentSimulationTable]:
+    pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
     concatenated_st = concat_simulation_tables(raw_input_data.simulation_tables)
-    return filter_simulation_table(concatenated_st, raw_input_data.calendar, pair_lookup_table)
+    filtered_st = filter_simulation_table(concatenated_st, pair_lookup_table.dataframe)
+    dated_st = attach_granular_dates(filtered_st, raw_input_data.calendar)
+    return split_simulation_table_into_chunks(dated_st)
 
 
 def create_view_building_input(
@@ -45,4 +54,4 @@ def create_view_building_input(
 
 
 def concat_simulation_tables(simulation_tables: list[SimulationTable]) -> pl.LazyFrame:
-    return pl.concat([table.dataframe for table in simulation_tables])
+    return pl.concat([table.dataframe for table in simulation_tables]).sort(["component", "output"])

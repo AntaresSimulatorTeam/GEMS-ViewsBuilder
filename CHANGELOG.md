@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- View files are named `<view_config_id>--<aggregation_pattern_id>.parquet` (or `.csv`), with no timestamp.
+
 ## [0.1.1] - 2026-10-30
 
 ### Changed

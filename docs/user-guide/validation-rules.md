@@ -58,7 +58,7 @@ Each YAML file is read against its GEMS format. **Unknown fields are rejected**,
 
 - each component sets every property its model declares, and each property only once
 
-**Simulation Tables** ([format](https://gems-energy.readthedocs.io/en/latest/user-guide/outputs/simulation-table/))
+**Simulation Tables** ([format](simulation-table.md))
 
 - exactly these columns, none missing and none extra: `block`, `component`, `output`, `absolute_time_index`, `block_time_index`, `scenario_index`, `value`, `basis_status`
 
@@ -77,6 +77,7 @@ Across all view configs given with `--view-configs`:
 
 For each view config:
 
+- each selected metric `id` is used **only once**, so `catalog.PROD` listed twice, or `cat1.PROD` and `cat2.PROD`, is an error.
 - each aggregation pattern `id` is used **only once**, for example `Aggregation pattern 'hourly' is defined multiple times`
 - at most **10** aggregation patterns (5 time granularities × with or without scenario aggregation)
 - each combination of time granularity and scenario aggregation appears **only once**

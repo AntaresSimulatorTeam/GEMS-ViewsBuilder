@@ -29,7 +29,9 @@ def create_filtered_st(values: list[float], tmp_path: Path) -> PersistentSimulat
             "chunk_id": pl.Series([1] * n, dtype=pl.UInt8),
         }
     ).lazy()
-    return PersistentSimulationTable(dataframe=dataframe, file_path=tmp_path / "dummy.parquet")
+    chunk_dir = tmp_path / "chunk"
+    chunk_dir.mkdir()
+    return PersistentSimulationTable(dataframe=dataframe, file_path=chunk_dir / "dummy.parquet")
 
 
 def create_metric_structure_table() -> MetricStructureTable:
@@ -38,7 +40,7 @@ def create_metric_structure_table() -> MetricStructureTable:
             "metric_id": "M",
             "component": "comp",
             "metric_location": "L",
-            "breakdown_properties": "",
+            "breakdown_properties": {},
             "output": "out",
             "weight_output_id": 1,
             "pair_id": 1,

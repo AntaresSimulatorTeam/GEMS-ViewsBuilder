@@ -8,6 +8,7 @@ nav:
   - Getting started: getting-started.md
   - User guide:
       - Command line: user-guide/command-line.md
+      - Simulation table format: user-guide/simulation-table.md
       - Validation rules: user-guide/validation-rules.md
       - Compatibility: user-guide/compatibility.md
   - Examples:

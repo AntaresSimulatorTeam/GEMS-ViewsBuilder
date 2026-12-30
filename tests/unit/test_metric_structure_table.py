@@ -41,7 +41,7 @@ def make_pair_row(component: str, output: str) -> dict[str, object]:
         "metric_id": "metric_1",
         "component": component,
         "metric_location": "loc",
-        "breakdown_properties": "",
+        "breakdown_properties": {},
         "output": output,
         "weight_output_id": 1,
         "pair_id": pair_id,

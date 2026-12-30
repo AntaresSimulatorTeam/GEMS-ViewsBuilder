@@ -65,7 +65,8 @@ class TimeAggregator(CreatePersistingView):
                     "breakdown_properties",
                     "scenario_id",
                     "view_date",
-                ]
+                ],
+                maintain_order=True,
             )
             .agg(aggreg_op)
             .select(
@@ -75,7 +76,7 @@ class TimeAggregator(CreatePersistingView):
                     "breakdown_properties",
                     "view_date",
                     "scenario_id",
-                    pl.col("metric_value").cast(pl.Float64),  # this cast could be deleted once we merge PR213
+                    "metric_value",
                 ]
             )
         )

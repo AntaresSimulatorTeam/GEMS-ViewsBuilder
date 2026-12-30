@@ -25,7 +25,7 @@ class CatalogsTaxonomyValidator:
         self._validate_catalog_metrics_taxon(catalog)
 
     def _validate_catalog_metrics_taxon(self, catalog: Catalog) -> None:
-        for metric in catalog.metrics.values():
+        for metric in catalog.metrics:
             try:
                 self._validate_metric_terms(metric)
             except ValueError as error:

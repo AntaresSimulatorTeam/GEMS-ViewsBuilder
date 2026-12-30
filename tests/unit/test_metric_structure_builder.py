@@ -28,11 +28,9 @@ from gems_views_builder.input.component import (
 from gems_views_builder.input.library import (
     associate_models_with_a_taxon,
     create_lib_from_yml,
-    load_lib_file,
-    load_yml_libs,
 )
-from gems_views_builder.input.system import load_system
-from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig, load_view_config
+from gems_views_builder.input.load import load_lib_file, load_system, load_view_config, load_yml_libs
+from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
 from gems_views_builder.metrics_structure_builder import MetricStructureTableBuilder
 from gems_views_builder.multiple_files_collector import collect_yml_from_dir
 
@@ -71,7 +69,7 @@ def test_3_components(test_files_root: Path) -> dict[str, Any]:
     library = create_lib_from_yml(load_lib_file(library_dir / "library.yml"))
     catalog = load_catalog(test_3 / "catalogs" / "catalog.yml")
     view_config = load_view_config(test_3 / "view_config.yml")
-    view_config.metrics = list(catalog.metrics.values())
+    view_config.metrics = list(catalog.metrics)
     components_by_taxon = build_components_by_taxonomy_category(system, library, view_config)
     return {
         "system": system,
@@ -100,25 +98,34 @@ def make_component(properties: dict[str, str]) -> Component:
     return Component(SimpleNamespace(id="fake", model=SimpleNamespace(id="lib.model"), properties=properties))
 
 
-def test_format_breakdown_properties_missing_keys_use_none_literal() -> None:
+def test_format_breakdown_properties_missing_keys_are_none() -> None:
     breakdown = [
         PropertySchema(key="country"),
         PropertySchema(key="company"),
         PropertySchema(key="technology"),
     ]
     component = make_component({"company": "rhonepower"})
-    assert component.format_breakdown_properties(breakdown) == "{(country,None),(company,rhonepower),(technology,None)}"
+
+    assert component.format_breakdown_properties(breakdown) == {
+        "country": None,
+        "company": "rhonepower",
+        "technology": None,
+    }
 
 
 def test_format_breakdown_properties_all_keys_present() -> None:
     breakdown = [PropertySchema(key="technology"), PropertySchema(key="company")]
-    component = make_component({"technology": "gas", "company": "rhonepower"})
-    assert component.format_breakdown_properties(breakdown) == "{(technology,gas),(company,rhonepower)}"
+    # Component declares the properties in the reverse order of the breakdown.
+    component = make_component({"company": "rhonepower", "technology": "gas"})
+    assert component.format_breakdown_properties(breakdown) == {
+        "technology": "gas",
+        "company": "rhonepower",
+    }
 
 
 def test_format_breakdown_properties_empty_breakdown() -> None:
     component = make_component({"company": "x"})
-    assert component.format_breakdown_properties(None) == "{}"
+    assert component.format_breakdown_properties(None) == {}
 
 
 def _component_matches_filters(metric_filter: PropertySchema | None, component: Component) -> bool:

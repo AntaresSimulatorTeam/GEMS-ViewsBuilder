@@ -5,13 +5,12 @@
 E2E test for scenario aggregation through the view-building process.
 
 Each aggregation pattern produces its own result file, named
-{view_config_id}--{aggregation_pattern_id}--{timestamp}.parquet.
+{view_config_id}--{aggregation_pattern_id}.parquet.
 """
 
 import hashlib
 from datetime import datetime
 from pathlib import Path
-from tempfile import mkdtemp
 from time import perf_counter
 from types import SimpleNamespace
 from typing import Any
@@ -22,12 +21,9 @@ from gems_views_builder.__main__ import build_components_by_taxon, create_view_b
 from gems_views_builder.input.catalog import AggregOperatorType, Catalog, Metric, Term
 from gems_views_builder.input.component import supply_components_with_locations
 from gems_views_builder.input.raw_input_data import RawInputData
-from gems_views_builder.input.simulation_table import create_simulation_table_chunks
 from gems_views_builder.input.view_building_input import create_view_building_input, make_filtered_simulation_table
 from gems_views_builder.input.view_config import AggregationPattern, TimeGranularity, ViewConfig
-from gems_views_builder.metric_structure_table import get_pair_lookup_rows
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
-from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
 from gems_views_builder.parallelization.parallel_pattern_aggregator_executor import (
     PatternsAggregatorParallelExecutor,
 )
@@ -97,7 +93,7 @@ def make_catalogs(metrics: list[Metric]) -> list[Catalog]:
             id="catalog",
             taxonomy="taxonomy",
             location_taxonomy_category="balance",
-            metrics={"LOAD": load_metric, "PROD": prod_metric},
+            metrics=[load_metric, prod_metric],
         )
     ]
 
@@ -127,11 +123,6 @@ def fetch_result_files(results_dir: Path) -> list[Path]:
     return list(results_dir.glob("*.parquet"))
 
 
-def result_name(path: Path) -> str:
-    # Timestamp is appended as a final --{timestamp} segment.
-    return path.stem.rsplit("--", 1)[0]
-
-
 def parquet_content_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -144,20 +135,21 @@ def test_run_view_building_leads_to_generate_one_view_per_aggregation_pattern(tm
     sinker = ParquetViewSinker(results_dir)
     supply_components_with_locations(components_by_taxon, input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
-    pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
-    filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)
-    chunks = create_simulation_table_chunks(filtered_simulation_table, Path(mkdtemp()))
+    filtered_simulation_table = make_filtered_simulation_table(metric_structure_tables, input_data)
     PatternsAggregatorParallelExecutor(1)
 
     # Act
     for view_config in input_data.view_configs:
-        view_building_input = create_view_building_input(chunks, view_config, metric_structure_tables[view_config.id])
+        view_building_input = create_view_building_input(
+            filtered_simulation_table, view_config, metric_structure_tables[view_config.id]
+        )
         metric_views = ViewBuilder(view_building_input).build()
         accumulate_on_disk(metric_views, sinker)
         del metric_views
 
     # Assert
-    result = {result_name(path): pl.read_parquet(path) for path in fetch_result_files(results_dir)}
+    result = {path.stem: pl.read_parquet(path) for path in fetch_result_files(results_dir)}
+
     assert len(result) == 3
     assert set(result) == {
         "view_001--hourly_pattern_001",
@@ -177,10 +169,10 @@ def test_parallel_view_building_is_faster_than_sequential_view_building(tmp_path
     components_by_taxon = build_components_by_taxon(input_data)
     supply_components_with_locations(components_by_taxon, input_data.view_configs)
     metric_structure_tables = build_metric_structure_tables(input_data.view_configs, components_by_taxon)
-    pair_lookup_table = PersistentPairLookupTable(get_pair_lookup_rows(metric_structure_tables))
-    filtered_simulation_table = make_filtered_simulation_table(input_data, pair_lookup_table.dataframe)
-    chunks = create_simulation_table_chunks(filtered_simulation_table, Path(mkdtemp()))
-    view_building_inputs = create_view_building_inputs(chunks, input_data.view_configs, metric_structure_tables)
+    filtered_simulation_table = make_filtered_simulation_table(metric_structure_tables, input_data)
+    view_building_inputs = create_view_building_inputs(
+        filtered_simulation_table, input_data.view_configs, metric_structure_tables
+    )
     PatternsAggregatorParallelExecutor(1)
 
     # Act
@@ -194,9 +186,7 @@ def test_parallel_view_building_is_faster_than_sequential_view_building(tmp_path
         elapsed = perf_counter() - started
         time_by_num_workers[num_workers] = elapsed
         result_files = fetch_result_files(tmp_path)
-        files_content_by_num_workers[num_workers] = {
-            result_name(path): parquet_content_hash(path) for path in result_files
-        }
+        files_content_by_num_workers[num_workers] = {path.stem: parquet_content_hash(path) for path in result_files}
     # Assert
     assert time_by_num_workers[1] > time_by_num_workers[2]
     assert files_content_by_num_workers[1] == files_content_by_num_workers[2]

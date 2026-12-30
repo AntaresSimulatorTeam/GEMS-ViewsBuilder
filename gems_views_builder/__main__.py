@@ -2,8 +2,6 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import logging
-import tempfile
-from pathlib import Path
 
 from gems_views_builder.cli import build_parser, check_options
 from gems_views_builder.common import configure_logging
@@ -16,7 +14,7 @@ from gems_views_builder.input.component import (
     supply_components_with_locations,
 )
 from gems_views_builder.input.raw_input_data import RawInputData
-from gems_views_builder.input.simulation_table import PersistentSimulationTable, create_simulation_table_chunks
+from gems_views_builder.input.simulation_table import PersistentSimulationTable
 from gems_views_builder.input.view_building_input import (
     ViewBuildingInput,
     create_view_building_input,
@@ -25,9 +23,8 @@ from gems_views_builder.input.view_building_input import (
 from gems_views_builder.input.view_config import ViewConfig, populate_view_configs_with_metrics
 from gems_views_builder.input_paths import InputPaths
 from gems_views_builder.loader import Loader
-from gems_views_builder.metric_structure_table import MetricStructureTable, get_pair_lookup_rows
+from gems_views_builder.metric_structure_table import MetricStructureTable
 from gems_views_builder.metrics_structure_builder import build_metric_structure_tables
-from gems_views_builder.pair_lookup_table import PersistentPairLookupTable
 from gems_views_builder.parallelization.parallel_pattern_aggregator_executor import (
     PatternsAggregatorParallelExecutor,
 )
@@ -58,32 +55,27 @@ def view_building_process(view_building_input: ViewBuildingInput, view_sinker: V
 def create_view_building_inputs(
     simulation_table_chunks: dict[int, PersistentSimulationTable],
     view_configs: list[ViewConfig],
-    ms_tables_by_view_config: dict[str, dict[str, MetricStructureTable]],
+    metric_structure_tables: dict[str, dict[str, MetricStructureTable]],
 ) -> list[ViewBuildingInput]:
     view_building_inputs: list[ViewBuildingInput] = []
     for view_config in view_configs:
         view_building_input = create_view_building_input(
-            simulation_table_chunks, view_config, ms_tables_by_view_config[view_config.id]
+            simulation_table_chunks, view_config, metric_structure_tables[view_config.id]
         )
         view_building_inputs.append(view_building_input)
     return view_building_inputs
 
 
-def run_view_building_process(input_paths: InputPaths, view_sinker: ViewSinker) -> None:
-    raw_input_data = load_and_validate_input_data(input_paths)
+def run_view_building_process(raw_input_data: RawInputData, view_sinker: ViewSinker) -> None:
     populate_view_configs_with_metrics(raw_input_data.view_configs, raw_input_data.catalogs)
     components_by_taxon = build_components_by_taxon(raw_input_data)
 
     supply_components_with_locations(components_by_taxon, raw_input_data.view_configs)
-    ms_tables_by_view_config = build_metric_structure_tables(raw_input_data.view_configs, components_by_taxon)
-    pair_lookup_rows = get_pair_lookup_rows(ms_tables_by_view_config)
-    pair_lookup_table = PersistentPairLookupTable(pair_lookup_rows)
-
-    filtered_simulation_table = make_filtered_simulation_table(raw_input_data, pair_lookup_table.dataframe)
-    simulation_table_chunks = create_simulation_table_chunks(filtered_simulation_table, Path(tempfile.mkdtemp()))
+    metric_structure_tables = build_metric_structure_tables(raw_input_data.view_configs, components_by_taxon)
+    simulation_table_chunks = make_filtered_simulation_table(metric_structure_tables, raw_input_data)
 
     view_building_inputs = create_view_building_inputs(
-        simulation_table_chunks, raw_input_data.view_configs, ms_tables_by_view_config
+        simulation_table_chunks, raw_input_data.view_configs, metric_structure_tables
     )
 
     num_workers, num_workers_pattern_aggregator = schedule_cores(len(view_building_inputs))
@@ -105,7 +97,8 @@ def main(argv: list[str] | None = None) -> None:
         input_paths = InputPaths(args)
         InputPathsValidator(input_paths).validate()
         view_sinker = ViewSinkerFactory(args.output_dir, args.output_format).make()
-        run_view_building_process(input_paths, view_sinker)
+        raw_input_data = load_and_validate_input_data(input_paths)
+        run_view_building_process(raw_input_data, view_sinker)
     except Exception as e:
         raise ValueError(f"View building failed: {e}") from e
 

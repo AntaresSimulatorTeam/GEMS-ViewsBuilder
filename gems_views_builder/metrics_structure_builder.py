@@ -30,7 +30,7 @@ class MetricStructureTableBuilder:
                         self.view_config.extra_locations
                     )
                     breakdown_prop = c.format_breakdown_properties(metric.breakdown)
-                    rows.extend(make_row(metric, term, c, location, breakdown_prop) for location in locations)
+                    rows.extend(make_row(metric.id, term, c, location, breakdown_prop) for location in locations)
         return MetricStructureTable(rows, metric.id)
 
 
@@ -40,10 +40,12 @@ def log_term_processing(metric: Metric, term: Term) -> None:
     )
 
 
-def make_row(metric: Metric, term: Term, c: Component, location: str, breakdown_prop: str) -> dict[str, object]:
+def make_row(
+    metric_id: str, term: Term, c: Component, location: str, breakdown_prop: dict[str, str | None]
+) -> dict[str, object]:
     pair_id = murmur_hash(c.id, term.output_id)
     return {
-        "metric_id": metric.id,
+        "metric_id": metric_id,
         "component": c.id,
         "metric_location": location,
         "breakdown_properties": breakdown_prop,
@@ -58,8 +60,8 @@ def build_metric_structure_tables(
     view_configs: list[ViewConfig], components_by_taxon: dict[str, list[Component]]
 ) -> dict[str, dict[str, MetricStructureTable]]:
     """Metric structure tables keyed by view config id, then by metric id."""
-    ms_tables_by_view_config: dict[str, dict[str, MetricStructureTable]] = {}
+    metric_structure_tables: dict[str, dict[str, MetricStructureTable]] = {}
     for view_config in view_configs:
         builder = MetricStructureTableBuilder(view_config, components_by_taxon)
-        ms_tables_by_view_config[view_config.id] = {metric.id: builder.build(metric) for metric in view_config.metrics}
-    return ms_tables_by_view_config
+        metric_structure_tables[view_config.id] = {metric.id: builder.build(metric) for metric in view_config.metrics}
+    return metric_structure_tables

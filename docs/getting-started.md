@@ -46,7 +46,7 @@ GVB reads a GEMS study and the results of its simulation. It does not expect any
 | Catalogs | `--catalogs-dir` | Folder of [catalog files](https://gems-energy.readthedocs.io/en/latest/user-guide/input-files/catalog/) (`.yml`) |
 | View configs | `--view-configs` | One [view config file](https://gems-energy.readthedocs.io/en/latest/user-guide/input-files/view-config/) (`.yml`) or a [pattern](user-guide/command-line.md#how-inputs-are-passed) matching several |
 | Calendar | `--calendar` | `.csv` file |
-| SimulationTables | `--simulation-tables` | [Pattern](user-guide/command-line.md#how-inputs-are-passed) matching one or more [SimulationTable](https://gems-energy.readthedocs.io/en/latest/user-guide/outputs/simulation-table/) files (`.parquet` or `.csv`) |
+| Simulation Tables | `--simulation-tables` | [Pattern](user-guide/command-line.md#how-inputs-are-passed) matching one or more [Simulation Table](user-guide/simulation-table.md) files (`.parquet` or `.csv`) |
 
 The view configs say which Views to build. An example is given on the GEMS [view config](https://gems-energy.readthedocs.io/en/latest/user-guide/input-files/view-config/) page. In this page, the view config has the id `view_area` and one aggregation pattern, `hourly`.
 
@@ -85,7 +85,7 @@ GVB writes the Views in `views_out`, and a log file in `logs`:
 
 ```text
 views_out/
-└── view_area--hourly--20261019T141953.parquet
+└── view_area--hourly.parquet
 logs/
 └── gems-views-builder-pipeline-run-2026-10-19-14-19-53-072136Z.log
 ```
@@ -95,7 +95,7 @@ Open the View with any Parquet reader, for example Polars:
 ```python
 import polars as pl
 
-view = pl.read_parquet("views_out/view_area--hourly--*.parquet")
+view = pl.read_parquet("views_out/view_area--hourly.parquet")
 print(view.sort("metric_id", "metric_location", "view_date").head())
 ```
 
